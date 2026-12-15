@@ -26,6 +26,12 @@
     a { color: inherit; text-decoration: none; }
     ::selection { background-color: #DBEAFE; color: #1E3A8A; }
 
+    /* Strict Admin-Only Visibility Enforcement */
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+    body.is-admin .admin-only-flex { display: flex !important; }
+    body.is-admin .admin-only-block { display: block !important; }
+
     /* Custom Scrollbar & Animations */
     .sidebar-transition { transition: transform 0.25s ease, width 0.25s ease; }
     .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -206,6 +212,7 @@
     .h-screen { height: 100vh; }
     .min-h-screen { min-height: 100vh; }
     .max-h-36 { max-height: 9rem; }
+    .max-h-60 { max-height: 15rem; }
     .max-h-\[90vh\] { max-height: 90vh; }
 
     /* Typography */
@@ -440,7 +447,7 @@
           </div>
           <div>
             <h3 class="text-lg font-bold text-slate-900" id="auth-modal-title">Sign In to StudyFlow AI</h3>
-            <p class="text-xs text-slate-500">Sync your academic workspace across devices</p>
+            <p class="text-xs text-slate-500">Real-time Firebase Cloud Sync & Multi-Course Enrollment</p>
           </div>
         </div>
         <button onclick="closeAuthModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
@@ -470,13 +477,13 @@
           Need an account? Sign Up
         </button>
         <button type="button" onclick="closeAuthModal()" class="text-slate-500 hover:text-slate-700 font-medium">
-          Continue in Demo Mode
+          Local Preview Only
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Generic Custom Modal (Task Add/Edit, End Session Report, Admin Reject) -->
+  <!-- Generic Custom Modal -->
   <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div id="custom-modal-content" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 fade-in custom-scrollbar"></div>
   </div>
@@ -496,7 +503,7 @@
           </div>
           <div>
             <span class="font-bold text-white tracking-tight text-base block leading-tight">StudyFlow AI</span>
-            <span class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">Academic OS</span>
+            <span id="role-subtitle-badge" class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">Student Portal</span>
           </div>
         </div>
         <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg">
@@ -528,7 +535,8 @@
           <i data-lucide="sparkles" class="w-4 h-4"></i>
           <span>AI Adaptive Planner</span>
         </button>
-        <button onclick="switchTab('admin')" data-tab="admin" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <!-- STRICTLY HIDDEN & LOCKED FOR NON-ADMIN USERS -->
+        <button onclick="switchTab('admin')" data-tab="admin" id="nav-admin-tab" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="shield-check" class="w-4 h-4"></i>
           <span>Admin & Course Manager</span>
           <span id="nav-admin-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full">0</span>
@@ -542,9 +550,9 @@
       <!-- Extension & Sync Status Card -->
       <div class="p-3 m-3 rounded-xl bg-slate-800/70 border border-slate-700/60 space-y-2.5">
         <div class="flex items-center justify-between text-xs">
-          <span class="text-slate-400 font-medium">Workspace</span>
+          <span class="text-slate-400 font-medium">Database</span>
           <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Demo Mode
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local Only
           </span>
         </div>
         <div class="flex items-center justify-between text-xs">
@@ -558,10 +566,10 @@
       <!-- User Profile Footer -->
       <div class="p-4 border-t border-slate-800 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div id="user-avatar" class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">AR</div>
+          <div id="user-avatar" class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">ST</div>
           <div class="min-w-0">
-            <p id="user-display-name" class="text-xs font-semibold text-white truncate">Alex Rivera (Demo)</p>
-            <p id="user-display-email" class="text-[11px] text-slate-400 truncate">demo@studyflow.ai</p>
+            <p id="user-display-name" class="text-xs font-semibold text-white truncate">Guest Student</p>
+            <p id="user-display-email" class="text-[11px] text-slate-400 truncate">Sign in for RTDB Sync</p>
           </div>
         </div>
         <button id="auth-action-btn" onclick="openAuthModal()" title="Sign In / Cloud Sync" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition shrink-0">
@@ -573,35 +581,51 @@
     <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Top Header -->
-      <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
-        <div class="flex items-center gap-3">
+      <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 gap-2">
+        <div class="flex items-center gap-3 min-w-0">
           <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
-          <div>
-            <h1 id="header-title" class="text-lg font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-            <p id="header-subtitle" class="text-xs text-slate-500 hidden sm:block">Academic performance, focus telemetry, and AI recommendations</p>
+          <div class="min-w-0">
+            <h1 id="header-title" class="text-lg font-bold text-slate-900 tracking-tight truncate">Dashboard Overview</h1>
+            <p id="header-subtitle" class="text-xs text-slate-500 hidden sm:block truncate">Multi-course academic performance, approved tasks, and focus telemetry</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Student Course Selector Dropdown -->
+        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <!-- Multi-Course Filter Dropdown -->
           <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
             <i data-lucide="book-marked" class="w-3.5 h-3.5 text-blue-600 shrink-0 hidden sm:block"></i>
-            <label for="header-course-select" class="text-[11px] font-semibold text-slate-500 hidden md:inline">Course:</label>
-            <select id="header-course-select" onchange="selectStudentCourse(this.value)" class="text-xs font-bold text-navy-900 bg-transparent cursor-pointer max-w-[140px] sm:max-w-[210px] truncate">
+            <select id="header-course-select" onchange="selectCourseFilter(this.value)" class="text-xs font-bold text-navy-900 bg-transparent cursor-pointer max-w-[135px] sm:max-w-[200px] truncate">
               <!-- Populated dynamically -->
             </select>
           </div>
+          <!-- Enroll in Multiple Courses Button -->
+          <button onclick="openEnrollCoursesModal()" title="Enroll in Multiple Courses" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl transition">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">My Courses</span>
+            <span id="enrolled-count-pill" class="px-1.5 py-0.2 bg-indigo-600 text-white text-[10px] font-bold rounded-full">1</span>
+          </button>
           <div id="header-live-timer" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold cursor-pointer" onclick="switchTab('focus')">
             <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
             <span id="header-timer-text">00:00:00</span>
           </div>
-          <button onclick="openTaskModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+          <button onclick="openTaskModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span class="hidden sm:inline">New Task</span>
           </button>
         </div>
       </header>
+
+      <!-- Local Preview Warning Banner (Shown only when not logged into Firebase Auth) -->
+      <div id="guest-sync-banner" class="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span>You are in <strong>Local Preview Mode</strong>. Sign in to sync courses, Admin-approved tasks, and progress in real time with Firebase RTDB.</span>
+        </div>
+        <button onclick="openAuthModal()" class="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px]">
+          Sign In / Create Account
+        </button>
+      </div>
 
       <!-- Dynamic View Container -->
       <main id="main-view" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
@@ -613,7 +637,7 @@
   <!-- Firebase + Application Logic (Strictly pure JS inside module — zero HTML comments) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getDatabase, ref, set, get, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
     import {
       getAuth,
       signInWithEmailAndPassword,
@@ -624,8 +648,10 @@
     } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
     // =========================================================================
-    // 1. FIREBASE CONFIGURATION & INITIALIZATION
+    // 1. STRICT ADMIN UID & FIREBASE CONFIGURATION
     // =========================================================================
+    const ADMIN_UID = "DbzpzPn2EkUiV5NziGUZnj9WWEP2";
+
     const firebaseConfig = {
       apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
       authDomain: "focus-dashboard-5965a.firebaseapp.com",
@@ -642,7 +668,7 @@
       db = getDatabase(app);
       auth = getAuth(app);
     } catch (e) {
-      console.warn("Firebase running in offline fallback:", e);
+      console.warn("Firebase initialization warning:", e);
     }
 
     // =========================================================================
@@ -678,17 +704,57 @@
     }
 
     function formatMinsToHrs(mins) {
-      const h = (mins / 60).toFixed(1);
-      return `${h}h`;
+      return `${(mins / 60).toFixed(1)}h`;
     }
 
     function uid() {
       return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     }
 
+    function toArray(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
     // =========================================================================
-    // 3. INITIAL CLEAN STATE (BLANK SUBJECTS BY DEFAULT) & COURSE ARCHITECTURE
+    // 3. ROLE ACCESS GUARD & INITIAL STATE (BLANK SUBJECTS BY DEFAULT)
     // =========================================================================
+    let isAdmin = false;
+    let currentUser = null;
+    let activeListeners = [];
+
+    function requireAdmin(actionDesc) {
+      if (!isAdmin) {
+        showToast(`Access Denied: Only the Administrator can ${actionDesc}.`, "error");
+        return false;
+      }
+      return true;
+    }
+
+    function applyRoleAccess(user) {
+      isAdmin = Boolean(user && user.uid === ADMIN_UID);
+      document.body.classList.toggle("is-admin", isAdmin);
+
+      const roleBadge = document.getElementById("role-subtitle-badge");
+      if (roleBadge) {
+        roleBadge.textContent = isAdmin ? "Administrator Console" : "Student Portal";
+        roleBadge.className = isAdmin
+          ? "text-[10px] uppercase tracking-wider text-amber-400 font-bold"
+          : "text-[10px] uppercase tracking-wider text-blue-400 font-semibold";
+      }
+
+      const adminNavBtn = document.getElementById("nav-admin-tab");
+      if (adminNavBtn) {
+        adminNavBtn.style.display = isAdmin ? "flex" : "none";
+      }
+
+      if (!isAdmin && currentTab === "admin") {
+        switchTab("dashboard");
+      }
+    }
+
     const STANDARD_TASK_TEMPLATES = [
       "Complete Chapter Lecture & Concept Notes",
       "Solve PYQs & Practice Problem Set",
@@ -696,6 +762,14 @@
       "Full-Length Mock Test Post-Exam Analysis",
       "Weekly Backlog & Weak Topic Clearance",
       "NCERT / Reference Book Reading"
+    ];
+
+    const STUDY_METHODS = [
+      "Concept Reading",
+      "Lecture / Video",
+      "Practice Questions",
+      "Revision & Notes",
+      "Mock Analysis"
     ];
 
     function createDefaultCourses() {
@@ -730,156 +804,24 @@
       ];
     }
 
-    function createSampleCoursesWithData() {
-      return [
-        {
-          id: "course_btech_ee",
-          name: "B.Tech Electrical Engineering",
-          code: "BTECH-EE",
-          dailyGoalHours: 5,
-          focusTargetPct: 90,
-          adminTimeoutSeconds: 45,
-          subjects: [
-            {
-              id: "sub_ee_ps",
-              name: "Power Systems & Protection",
-              code: "EE-301",
-              difficulty: "High",
-              targetTotalHours: 24,
-              targetWeeklyHours: 10,
-              topics: [
-                { id: "top_1", name: "Per-Unit System & Single Line Diagram", completed: true },
-                { id: "top_2", name: "Gauss-Seidel & Newton-Raphson Load Flow", completed: true },
-                { id: "top_3", name: "Symmetrical & Unsymmetrical Fault Analysis", completed: false },
-                { id: "top_4", name: "Overcurrent & Distance Relay Protection", completed: false }
-              ],
-              examTitle: "End-Sem Power Systems",
-              examDate: addDays(TODAY, 14),
-              color: "#2563EB",
-              notes: "Focus on load flow analysis and symmetrical fault calculations.",
-              driveLinks: [{ title: "Load Flow Lecture Notes (Drive)", url: "https://drive.google.com" }]
-            },
-            {
-              id: "sub_ee_em",
-              name: "Electrical Machines II",
-              code: "EE-304",
-              difficulty: "High",
-              targetTotalHours: 20,
-              targetWeeklyHours: 9,
-              topics: [
-                { id: "top_5", name: "Synchronous Generator Armature Reaction", completed: true },
-                { id: "top_6", name: "Synchronous Motor V-Curves", completed: false },
-                { id: "top_7", name: "Three-Phase Induction Motor Torque-Slip", completed: false }
-              ],
-              examTitle: "Machines Mid-Term",
-              examDate: addDays(TODAY, 9),
-              color: "#7C3AED",
-              notes: "Synchronous motor V-curves and induction motor torque-slip characteristics.",
-              driveLinks: []
-            },
-            {
-              id: "sub_ee_cs",
-              name: "Control Systems Engineering",
-              code: "EE-308",
-              difficulty: "Medium",
-              targetTotalHours: 18,
-              targetWeeklyHours: 7,
-              topics: [
-                { id: "top_8", name: "Time Response & Routh-Hurwitz Criterion", completed: true },
-                { id: "top_9", name: "Root Locus Sketching Rules", completed: true },
-                { id: "top_10", name: "Bode Plot & Nyquist Stability", completed: false }
-              ],
-              examTitle: "Control Lab & Viva",
-              examDate: addDays(TODAY, 21),
-              color: "#0EA5E9",
-              notes: "Bode plots, Nyquist stability criterion, Root Locus sketching rules.",
-              driveLinks: []
-            }
-          ]
-        },
-        {
-          id: "course_rrb_ntpc",
-          name: "RRB NTPC & Group D",
-          code: "RRB-2026",
-          dailyGoalHours: 6,
-          focusTargetPct: 92,
-          adminTimeoutSeconds: 45,
-          subjects: [
-            {
-              id: "sub_rrb_math",
-              name: "Quantitative Aptitude & Maths",
-              code: "RRB-M01",
-              difficulty: "High",
-              targetTotalHours: 30,
-              targetWeeklyHours: 14,
-              topics: [
-                { id: "top_r1", name: "Percentage, Profit & Loss, Ratio", completed: true },
-                { id: "top_r2", name: "Time & Work, Speed, Time & Distance", completed: true },
-                { id: "top_r3", name: "Trigonometry, Mensuration & DI", completed: false }
-              ],
-              examTitle: "RRB CBT-1 Tier Exam",
-              examDate: addDays(TODAY, 18),
-              color: "#2563EB",
-              notes: "Speed drills with 95% accuracy.",
-              driveLinks: []
-            },
-            {
-              id: "sub_rrb_reas",
-              name: "General Intelligence & Reasoning",
-              code: "RRB-R02",
-              difficulty: "Medium",
-              targetTotalHours: 20,
-              targetWeeklyHours: 10,
-              topics: [
-                { id: "top_r4", name: "Syllogism & Statement-Conclusion", completed: true },
-                { id: "top_r5", name: "Seating Arrangement & Puzzles", completed: false }
-              ],
-              examTitle: "Reasoning Sectional Mock",
-              examDate: addDays(TODAY, 11),
-              color: "#7C3AED",
-              notes: "",
-              driveLinks: []
-            }
-          ]
-        },
-        {
-          id: "course_ssc_cgl",
-          name: "SSC CGL / CHSL",
-          code: "SSC-CGL",
-          dailyGoalHours: 6.5,
-          focusTargetPct: 94,
-          adminTimeoutSeconds: 30,
-          subjects: []
-        }
-      ];
-    }
-
     function createDefaultState() {
       const courses = createDefaultCourses();
       return {
         profile: {
-          name: "Alex Rivera",
-          email: "demo@studyflow.ai",
-          selectedCourseId: "course_btech_ee",
+          name: "Student",
+          email: "",
+          enrolledCourses: ["course_btech_ee"],
+          courseFilter: "ALL",
           streakDays: 1
         },
         courses,
         tasks: [],
         sessions: [],
-        mockTests: [
-          {
-            id: "mt_demo_1",
-            courseId: "course_btech_ee",
-            name: "Full Syllabus Mock Test #01 (External Portal)",
-            subjectId: "FULL",
-            scheduledDate: TODAY,
-            portalUrl: "https://testbook.com",
-            createdBy: "Admin",
-            status: "Scheduled",
-            result: null
-          }
-        ],
-        studyPlans: [],
+        mockTests: [],
+        mockMarks: {},
+        courseApprovedPlans: {},
+        reviewQueue: [],
+        allStudentsMap: {},
         settings: {
           distractingSites: ["youtube.com", "facebook.com", "instagram.com", "reddit.com"],
           warningMessage: "You are currently in a study session. Return to your study task.",
@@ -888,53 +830,182 @@
       };
     }
 
-    function loadInitialState() {
-      const def = createDefaultState();
-      try {
-        const savedCourses = localStorage.getItem('studyflow_global_courses');
-        const savedMockTests = localStorage.getItem('studyflow_global_mocktests');
-        const savedProfileCourse = localStorage.getItem('studyflow_selected_course');
-        const savedTasks = localStorage.getItem('studyflow_local_tasks');
-        const savedSessions = localStorage.getItem('studyflow_local_sessions');
-        if (savedCourses) {
-          const parsed = JSON.parse(savedCourses);
-          if (Array.isArray(parsed) && parsed.length > 0) def.courses = parsed;
-        }
-        if (savedMockTests) {
-          const parsedMT = JSON.parse(savedMockTests);
-          if (Array.isArray(parsedMT)) def.mockTests = parsedMT;
-        }
-        if (savedTasks) {
-          const parsedT = JSON.parse(savedTasks);
-          if (Array.isArray(parsedT)) def.tasks = parsedT;
-        }
-        if (savedSessions) {
-          const parsedS = JSON.parse(savedSessions);
-          if (Array.isArray(parsedS)) def.sessions = parsedS;
-        }
-        if (savedProfileCourse && def.courses.some(c => c.id === savedProfileCourse)) {
-          def.profile.selectedCourseId = savedProfileCourse;
-        }
-      } catch (e) {
-        console.warn("LocalStorage load skipped:", e);
-      }
-      return def;
-    }
-
-    let appState = loadInitialState();
-    let currentUser = null;
+    let appState = createDefaultState();
     let currentTab = 'dashboard';
     let authMode = 'signin';
     let charts = {};
 
     // =========================================================================
-    // AUTOMATIC SYLLABUS PROGRESS CALCULATOR (ZERO MANUAL SLIDER NEEDED)
+    // 4. MULTI-COURSE ENROLLMENT & FILTER HELPERS
+    // =========================================================================
+    function getEnrolledCourseIds() {
+      const allIds = appState.courses.map(c => c.id);
+      let enrolled = toArray(appState.profile.enrolledCourses).filter(id => allIds.includes(id));
+      if (enrolled.length === 0 && allIds.length > 0) {
+        enrolled = [allIds[0]];
+        appState.profile.enrolledCourses = enrolled;
+      }
+      return enrolled;
+    }
+
+    function getEnrolledCourses() {
+      const ids = getEnrolledCourseIds();
+      return appState.courses.filter(c => ids.includes(c.id));
+    }
+
+    function getScopedCourseIds() {
+      const enrolledIds = getEnrolledCourseIds();
+      const filter = appState.profile.courseFilter || 'ALL';
+      if (filter === 'ALL') return enrolledIds;
+      if (enrolledIds.includes(filter)) return [filter];
+      appState.profile.courseFilter = 'ALL';
+      return enrolledIds;
+    }
+
+    function getScopedCourses() {
+      const ids = getScopedCourseIds();
+      return appState.courses.filter(c => ids.includes(c.id));
+    }
+
+    function getPrimaryActiveCourse() {
+      const scoped = getScopedCourses();
+      return scoped[0] || getEnrolledCourses()[0] || appState.courses[0];
+    }
+
+    function getScopedSubjects() {
+      const list = [];
+      getScopedCourses().forEach(c => {
+        toArray(c.subjects).forEach(s => {
+          list.push({ ...s, courseId: c.id, courseCode: c.code, courseName: c.name });
+        });
+      });
+      return list;
+    }
+
+    function getCourseTasks() {
+      const scopedIds = getScopedCourseIds();
+      return toArray(appState.tasks).filter(t => !t.courseId || scopedIds.includes(t.courseId));
+    }
+
+    function getCourseSessions() {
+      const scopedIds = getScopedCourseIds();
+      return toArray(appState.sessions).filter(s => !s.courseId || scopedIds.includes(s.courseId));
+    }
+
+    function getCourseMockTests() {
+      const scopedIds = getScopedCourseIds();
+      return toArray(appState.mockTests).filter(m => scopedIds.includes(m.courseId));
+    }
+
+    function getCoursePlans() {
+      const scopedIds = getScopedCourseIds();
+      const reviewPlans = toArray(appState.reviewQueue).filter(p => scopedIds.includes(p.courseId));
+      const approvedList = [];
+      scopedIds.forEach(cid => {
+        const map = appState.courseApprovedPlans?.[cid] || {};
+        Object.values(map).forEach(p => {
+          if (!reviewPlans.some(rp => rp.id === p.id)) {
+            approvedList.push(p);
+          }
+        });
+      });
+      return [...reviewPlans, ...approvedList].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+    }
+
+    function syncHeaderCourseDropdown() {
+      const sel = document.getElementById('header-course-select');
+      const pill = document.getElementById('enrolled-count-pill');
+      const enrolled = getEnrolledCourses();
+      if (pill) pill.textContent = enrolled.length;
+      if (!sel) return;
+
+      const currentFilter = appState.profile.courseFilter || 'ALL';
+      sel.innerHTML = `
+        <option value="ALL" ${currentFilter === 'ALL' ? 'selected' : ''}>All Enrolled (${enrolled.length})</option>
+        ${enrolled.map(c => `<option value="${c.id}" ${currentFilter === c.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
+      `;
+    }
+
+    window.selectCourseFilter = async (val) => {
+      appState.profile.courseFilter = val;
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/profile/courseFilter`), val);
+      }
+      syncHeaderCourseDropdown();
+      renderCurrentTab();
+    };
+
+    window.openEnrollCoursesModal = () => {
+      const enrolledIds = getEnrolledCourseIds();
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">My Enrolled Courses</h3>
+            <p class="text-xs text-slate-500">Select one or multiple courses. Your To-Do list automatically merges Admin-approved plans from all enrolled courses.</p>
+          </div>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveEnrolledCourses(event)" class="space-y-3 text-xs">
+          <div class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+            ${appState.courses.map(c => {
+              const checked = enrolledIds.includes(c.id);
+              const subCount = toArray(c.subjects).length;
+              return `
+                <label class="flex items-center justify-between p-3 rounded-xl border ${checked ? 'border-blue-300 bg-blue-50/30' : 'border-slate-200 bg-white'} cursor-pointer">
+                  <div class="flex items-center gap-3">
+                    <input type="checkbox" name="enroll-course" value="${c.id}" ${checked ? 'checked' : ''} class="rounded text-blue-600" />
+                    <div>
+                      <p class="font-bold text-slate-900">${c.name}</p>
+                      <p class="text-[11px] text-slate-500">${c.code} · ${subCount} Subjects · Goal: ${c.dailyGoalHours}h/day</p>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${c.code}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Enrollment</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveEnrolledCourses = async (e) => {
+      e.preventDefault();
+      const boxes = Array.from(document.querySelectorAll('input[name="enroll-course"]:checked'));
+      const chosen = boxes.map(b => b.value);
+      if (chosen.length === 0) {
+        return showToast("Please select at least one course.", "warning");
+      }
+      appState.profile.enrolledCourses = chosen;
+      if (appState.profile.courseFilter !== 'ALL' && !chosen.includes(appState.profile.courseFilter)) {
+        appState.profile.courseFilter = 'ALL';
+      }
+
+      if (currentUser && db) {
+        await update(ref(db, `studyflow/users/${currentUser.uid}/profile`), {
+          enrolledCourses: chosen,
+          courseFilter: appState.profile.courseFilter
+        });
+      }
+
+      await syncAllApprovedPlansForStudent();
+      syncHeaderCourseDropdown();
+      closeCustomModal();
+      showToast(`Enrolled in ${chosen.length} course(s). Approved tasks synced!`, "success");
+      renderCurrentTab();
+    };
+
+    // =========================================================================
+    // 5. AUTOMATIC SYLLABUS PROGRESS CALCULATOR
     // =========================================================================
     function computeSubjectAutoProgress(sub) {
       if (!sub) return { pct: 0, breakdown: "No data" };
-      const topics = Array.isArray(sub.topics) ? sub.topics : [];
-      const subTasks = (appState.tasks || []).filter(t => t.subjectId === sub.id);
-      const subSessions = (appState.sessions || []).filter(s => s.subjectId === sub.id);
+      const topics = toArray(sub.topics);
+      const subTasks = toArray(appState.tasks).filter(t => t.subjectId === sub.id);
+      const subSessions = toArray(appState.sessions).filter(s => s.subjectId === sub.id);
 
       const completedTopics = topics.filter(tp => tp.completed).length;
       const totalTopics = topics.length;
@@ -972,198 +1043,250 @@
       };
     }
 
-    function getActiveCourse() {
-      if (!appState.courses || appState.courses.length === 0) {
-        appState.courses = createDefaultCourses();
+    function getCourseById(cid) {
+      return appState.courses.find(c => c.id === cid) || { id: cid, name: 'General Course', code: 'GEN', dailyGoalHours: 5, focusTargetPct: 90 };
+    }
+
+    function getSubject(id) {
+      if (id === 'FULL') return { name: 'Full Syllabus Mock', code: 'FULL', color: '#1E3A8A', topics: [] };
+      for (const c of appState.courses) {
+        const found = toArray(c.subjects).find(s => s.id === id);
+        if (found) return found;
       }
-      let c = appState.courses.find(x => x.id === appState.profile.selectedCourseId);
-      if (!c) {
-        c = appState.courses[0];
-        appState.profile.selectedCourseId = c.id;
-      }
-      c.subjects = c.subjects || [];
-      return c;
+      return { name: 'General Study', code: 'GEN', color: '#64748B', topics: [] };
     }
-
-    function getActiveSubjects() {
-      return getActiveCourse().subjects || [];
-    }
-
-    function getCourseTasks() {
-      const cid = getActiveCourse().id;
-      return (appState.tasks || []).filter(t => t.courseId === cid);
-    }
-
-    function getCourseSessions() {
-      const cid = getActiveCourse().id;
-      return (appState.sessions || []).filter(s => s.courseId === cid);
-    }
-
-    function getCourseMockTests() {
-      const cid = getActiveCourse().id;
-      return (appState.mockTests || []).filter(m => m.courseId === cid);
-    }
-
-    function getCoursePlans() {
-      const cid = getActiveCourse().id;
-      return (appState.studyPlans || []).filter(p => p.courseId === cid);
-    }
-
-    function syncHeaderCourseDropdown() {
-      const sel = document.getElementById('header-course-select');
-      if (!sel) return;
-      const active = getActiveCourse();
-      sel.innerHTML = appState.courses.map(c =>
-        `<option value="${c.id}" ${c.id === active.id ? 'selected' : ''}>${c.name} (${c.code})</option>`
-      ).join('');
-    }
-
-    window.selectStudentCourse = (courseId) => {
-      if (timerState.active) {
-        showToast("Stop your active focus session before switching courses.", "warning");
-        syncHeaderCourseDropdown();
-        return;
-      }
-      appState.profile.selectedCourseId = courseId;
-      try { localStorage.setItem('studyflow_selected_course', courseId); } catch (e) {}
-
-      const course = getActiveCourse();
-      appState.settings.adminTimeoutSeconds = course.adminTimeoutSeconds || 45;
-      plannerDailyHours = course.dailyGoalHours || 5;
-
-      if (course.subjects.length > 0) {
-        timerState.subjectId = course.subjects[0].id;
-        const firstTopic = (course.subjects[0].topics || [])[0];
-        timerState.topic = firstTopic ? firstTopic.name : `${course.subjects[0].name} — Core Study`;
-      } else {
-        timerState.subjectId = '';
-        timerState.topic = 'General Study';
-      }
-
-      saveState();
-      syncHeaderCourseDropdown();
-      showToast(`Switched course to ${course.name}. All subjects, tasks & mock tests updated.`, "success");
-      renderCurrentTab();
-    };
-
-    // To-Do View State
-    let todoFilter = 'Today';
-    let todoStatusFilter = 'All';
-    let todoSelectedDate = TODAY;
-    let calendarMonth = new Date().getMonth();
-    let calendarYear = new Date().getFullYear();
-    let customRangeStart = addDays(TODAY, -7);
-    let customRangeEnd = TODAY;
-
-    // Focus Timer State
-    let timerState = {
-      active: false,
-      paused: false,
-      monitoringPaused: false,
-      mode: 'pomodoro25',
-      plannedMinutes: 25,
-      subjectId: getActiveSubjects()[0]?.id || '',
-      topic: '',
-      notes: '',
-      totalSeconds: 0,
-      pausedSeconds: 0,
-      distractionSeconds: 0,
-      distractions: [],
-      intervalId: null,
-      extensionConnected: false
-    };
-
-    // Planner & Admin Course Manager State
-    let plannerHorizon = 'Weekly';
-    let plannerDailyHours = getActiveCourse().dailyGoalHours || 5;
-    let plannerGenerating = false;
-    let adminManagedCourseId = getActiveCourse().id;
 
     // =========================================================================
-    // 4. FIREBASE AUTH & REALTIME DATABASE SYNC
+    // 6. REAL-TIME FIREBASE RTDB SYNC ENGINE (ITEM-LEVEL WRITES + ADMIN FAN-OUT)
     // =========================================================================
-    async function saveGlobalAdminDataToFirebase() {
-      try {
-        localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses));
-        localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests));
-      } catch (e) {}
-      if (db) {
-        try {
-          await set(ref(db, 'studyflow/courses'), appState.courses);
-          await set(ref(db, 'studyflow/mockTests'), appState.mockTests);
-        } catch (err) {
-          console.warn("Firebase global write notice:", err.message);
-        }
-      }
-    }
-
-    async function loadGlobalAdminDataFromFirebase() {
-      if (!db) return;
-      try {
-        const [cSnap, mSnap] = await Promise.all([
-          get(ref(db, 'studyflow/courses')),
-          get(ref(db, 'studyflow/mockTests'))
-        ]);
-        let updated = false;
-        if (cSnap.exists()) {
-          const remoteCourses = cSnap.val();
-          if (Array.isArray(remoteCourses) && remoteCourses.length > 0) {
-            appState.courses = remoteCourses;
-            try { localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses)); } catch (e) {}
-            updated = true;
-          }
-        }
-        if (mSnap.exists()) {
-          const remoteMT = mSnap.val();
-          if (Array.isArray(remoteMT)) {
-            appState.mockTests = remoteMT;
-            try { localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests)); } catch (e) {}
-            updated = true;
-          }
-        }
-        if (updated) {
-          syncHeaderCourseDropdown();
-          renderCurrentTab();
-        }
-      } catch (err) {
-        console.warn("Firebase global read notice:", err.message);
-      }
-    }
-
-    async function saveState() {
-      try {
-        localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses));
-        localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests));
-        localStorage.setItem('studyflow_selected_course', appState.profile.selectedCourseId);
-        localStorage.setItem('studyflow_local_tasks', JSON.stringify(appState.tasks));
-        localStorage.setItem('studyflow_local_sessions', JSON.stringify(appState.sessions));
-      } catch (e) {}
-      if (currentUser && db) {
-        try {
-          await set(ref(db, `users/${currentUser.uid}/studyflow`), appState);
-          updateSyncBadge('synced');
-        } catch (err) {
-          console.warn("Firebase write error:", err.message);
-          updateSyncBadge('demo');
-        }
-      }
+    function clearRealtimeListeners() {
+      activeListeners.forEach(unsub => {
+        try { if (typeof unsub === 'function') unsub(); } catch (e) {}
+      });
+      activeListeners = [];
     }
 
     function updateSyncBadge(status) {
       const badge = document.getElementById('sync-status-badge');
-      if (!badge) return;
-      if (status === 'synced') {
-        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Synced`;
-      } else {
-        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Demo Mode`;
+      const guestBanner = document.getElementById('guest-sync-banner');
+      if (badge) {
+        if (status === 'synced') {
+          badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> RTDB Live`;
+        } else {
+          badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local Only`;
+        }
       }
+      if (guestBanner) {
+        guestBanner.classList.toggle('hidden', status === 'synced');
+      }
+    }
+
+    async function saveTaskItemToRTDB(task) {
+      if (!currentUser || !db) return;
+      try {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/tasks/${task.id}`), task);
+      } catch (err) {
+        showToast("Sync error: " + err.message, "error");
+      }
+    }
+
+    async function saveSessionItemToRTDB(session) {
+      if (!currentUser || !db) return;
+      try {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/sessions/${session.id}`), session);
+      } catch (err) {
+        showToast("Session sync error: " + err.message, "error");
+      }
+    }
+
+    async function saveMockMarkItemToRTDB(markEntry) {
+      if (!currentUser || !db) return;
+      try {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/mockMarks/${markEntry.mockId}`), markEntry);
+      } catch (err) {
+        showToast("Marks sync error: " + err.message, "error");
+      }
+    }
+
+    // Automatically converts an Admin-Approved or AI-Fallback plan into deterministic To-Do tasks
+    function buildTasksFromApprovedPlan(plan) {
+      const course = getCourseById(plan.courseId);
+      const courseSubs = toArray(course.subjects);
+      const blocks = toArray(plan.blocks);
+      const baseDate = plan.approvedDate || TODAY;
+
+      return blocks.map((b, idx) => {
+        const dayMatch = String(b.day || '').match(/\d+/);
+        const dayOffset = dayMatch ? Math.max(0, Number(dayMatch[0]) - 1) : Math.floor(idx / 2);
+        const schedDate = addDays(baseDate, dayOffset);
+        const matchedSub = courseSubs.find(s => s.name.toLowerCase() === String(b.subject || '').toLowerCase()) || courseSubs[0];
+        const deterministicTaskId = `plan_${plan.id}_blk_${idx}`;
+
+        return {
+          id: deterministicTaskId,
+          planId: plan.id,
+          courseId: plan.courseId,
+          title: b.topic || `${b.subject} Study Block`,
+          description: `Time Slot: ${b.time || 'Scheduled'} (${plan.title})`,
+          subjectId: matchedSub ? matchedSub.id : '__OTHER__',
+          customSubjectName: matchedSub ? '' : (b.subject || course.name),
+          studyMethod: b.type || 'Deep Study',
+          category: b.type === 'Revision' ? 'Revision' : 'Study',
+          priority: 'High',
+          scheduledDate: schedDate,
+          deadline: schedDate,
+          reminder: '',
+          recurring: 'None',
+          source: plan.status === 'AI Fallback Generated' ? 'AI Fallback' : 'Admin Approved',
+          completed: false,
+          completedAt: null
+        };
+      });
+    }
+
+    // Ensures current student has all tasks from Admin-Approved plans for all enrolled courses (without overwriting completed status!)
+    async function syncAllApprovedPlansForStudent() {
+      const enrolledIds = getEnrolledCourseIds();
+      const existingMap = new Map(toArray(appState.tasks).map(t => [t.id, t]));
+      let addedCount = 0;
+
+      for (const cid of enrolledIds) {
+        const approvedPlansMap = appState.courseApprovedPlans?.[cid] || {};
+        const plans = Object.values(approvedPlansMap);
+        for (const plan of plans) {
+          const generatedTasks = buildTasksFromApprovedPlan(plan);
+          for (const gt of generatedTasks) {
+            if (!existingMap.has(gt.id)) {
+              appState.tasks.unshift(gt);
+              existingMap.set(gt.id, gt);
+              addedCount++;
+              if (currentUser && db) {
+                await set(ref(db, `studyflow/users/${currentUser.uid}/tasks/${gt.id}`), gt);
+              }
+            }
+          }
+        }
+      }
+
+      if (addedCount > 0) {
+        showToast(`${addedCount} Admin-Approved study task(s) added to your To-Do List!`, "success");
+      }
+    }
+
+    // Fan-out approved plan tasks to all enrolled students in RTDB when Admin approves
+    async function fanOutApprovedPlanToEnrolledStudents(plan) {
+      if (!db) return;
+      try {
+        await set(ref(db, `studyflow/courseApprovedPlans/${plan.courseId}/${plan.id}`), plan);
+        const usersSnap = await get(ref(db, 'studyflow/users'));
+        if (!usersSnap.exists()) return;
+        const usersObj = usersSnap.val() || {};
+        const generatedTasks = buildTasksFromApprovedPlan(plan);
+
+        for (const [studentUid, studentData] of Object.entries(usersObj)) {
+          const enrolled = toArray(studentData?.profile?.enrolledCourses);
+          if (enrolled.includes(plan.courseId)) {
+            const existingTasks = studentData?.tasks || {};
+            for (const gt of generatedTasks) {
+              if (!existingTasks[gt.id]) {
+                await set(ref(db, `studyflow/users/${studentUid}/tasks/${gt.id}`), gt);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Fan-out notice:", err.message);
+      }
+    }
+
+    async function startRealtimeSync(user) {
+      clearRealtimeListeners();
+      if (!user || !db) return;
+
+      // Ensure student profile exists in RTDB
+      const profileRef = ref(db, `studyflow/users/${user.uid}/profile`);
+      const profSnap = await get(profileRef);
+      if (!profSnap.exists()) {
+        await set(profileRef, {
+          name: user.displayName || user.email.split('@')[0],
+          email: user.email,
+          enrolledCourses: getEnrolledCourseIds(),
+          courseFilter: 'ALL',
+          streakDays: 1
+        });
+      }
+
+      // 1. Live Courses Listener
+      activeListeners.push(onValue(ref(db, 'studyflow/courses'), async (snap) => {
+        if (snap.exists()) {
+          appState.courses = toArray(snap.val());
+        } else if (isAdmin) {
+          for (const c of appState.courses) {
+            await set(ref(db, `studyflow/courses/${c.id}`), c);
+          }
+        }
+        syncHeaderCourseDropdown();
+        renderCurrentTab();
+      }));
+
+      // 2. Live Mock Tests Listener
+      activeListeners.push(onValue(ref(db, 'studyflow/mockTests'), (snap) => {
+        appState.mockTests = snap.exists() ? toArray(snap.val()) : [];
+        renderCurrentTab();
+      }));
+
+      // 3. Live Course Approved Plans Listener (Auto-merges into student To-Do!)
+      activeListeners.push(onValue(ref(db, 'studyflow/courseApprovedPlans'), async (snap) => {
+        appState.courseApprovedPlans = snap.exists() ? snap.val() : {};
+        await syncAllApprovedPlansForStudent();
+        renderCurrentTab();
+      }));
+
+      // 4. Live Student Workspace Listener
+      activeListeners.push(onValue(ref(db, `studyflow/users/${user.uid}`), async (snap) => {
+        if (snap.exists()) {
+          const data = snap.val() || {};
+          if (data.profile) {
+            appState.profile = { ...appState.profile, ...data.profile };
+          }
+          appState.tasks = toArray(data.tasks);
+          appState.sessions = toArray(data.sessions);
+          appState.mockMarks = data.mockMarks || {};
+          if (data.settings) {
+            appState.settings = { ...appState.settings, ...data.settings };
+          }
+          syncHeaderCourseDropdown();
+          renderCurrentTab();
+        }
+      }));
+
+      // 5. Live Review Queue Listener (Admin sees all; Student sees own requests)
+      activeListeners.push(onValue(ref(db, 'studyflow/reviewQueue'), (snap) => {
+        const allReqs = snap.exists() ? toArray(snap.val()) : [];
+        appState.reviewQueue = isAdmin
+          ? allReqs
+          : allReqs.filter(r => r.studentUid === user.uid);
+        renderCurrentTab();
+      }));
+
+      // 6. Admin-Only All Students Monitor
+      if (isAdmin) {
+        activeListeners.push(onValue(ref(db, 'studyflow/users'), (snap) => {
+          appState.allStudentsMap = snap.exists() ? snap.val() : {};
+          if (currentTab === 'admin') renderCurrentTab();
+        }));
+      }
+
+      updateSyncBadge('synced');
     }
 
     if (auth) {
       onAuthStateChanged(auth, async (user) => {
         currentUser = user;
+        applyRoleAccess(user);
+
         const nameEl = document.getElementById('user-display-name');
         const emailEl = document.getElementById('user-display-email');
         const avatarEl = document.getElementById('user-avatar');
@@ -1171,52 +1294,28 @@
 
         if (user) {
           const displayName = user.displayName || user.email.split('@')[0];
-          nameEl.textContent = displayName;
+          nameEl.textContent = isAdmin ? `${displayName} (Admin)` : displayName;
           emailEl.textContent = user.email;
           avatarEl.textContent = displayName.slice(0, 2).toUpperCase();
           btnEl.title = "Sign Out";
           btnEl.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i>`;
           btnEl.onclick = handleSignOut;
 
-          try {
-            const snap = await get(ref(db, `users/${user.uid}/studyflow`));
-            if (snap.exists()) {
-              const loaded = snap.val();
-              appState = {
-                ...createDefaultState(),
-                ...loaded,
-                courses: (loaded.courses && loaded.courses.length) ? loaded.courses : appState.courses,
-                tasks: loaded.tasks || [],
-                sessions: loaded.sessions || [],
-                mockTests: loaded.mockTests || appState.mockTests,
-                studyPlans: loaded.studyPlans || []
-              };
-            } else {
-              appState.profile.name = displayName;
-              appState.profile.email = user.email;
-              await saveState();
-            }
-            await loadGlobalAdminDataFromFirebase();
-            syncHeaderCourseDropdown();
-            updateSyncBadge('synced');
-            showToast(`Signed in as ${displayName}. Cloud sync active.`, 'success');
-          } catch (err) {
-            updateSyncBadge('demo');
-            showToast("Signed in, using local session state.", "info");
-          }
-          renderCurrentTab();
-          lucide.createIcons();
+          await startRealtimeSync(user);
+          showToast(isAdmin ? "Authenticated as Administrator. Full DB write/delete unlocked." : `Signed in as ${displayName}. Real-time sync active.`, 'success');
         } else {
-          nameEl.textContent = "Alex Rivera (Demo)";
-          emailEl.textContent = "demo@studyflow.ai";
-          avatarEl.textContent = "AR";
+          clearRealtimeListeners();
+          nameEl.textContent = "Guest Student";
+          emailEl.textContent = "Sign in for RTDB Sync";
+          avatarEl.textContent = "ST";
           btnEl.title = "Sign In / Cloud Sync";
           btnEl.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i>`;
           btnEl.onclick = openAuthModal;
-          updateSyncBadge('demo');
+          updateSyncBadge('local');
           syncHeaderCourseDropdown();
-          lucide.createIcons();
+          renderCurrentTab();
         }
+        lucide.createIcons();
       });
     }
 
@@ -1261,12 +1360,12 @@
     async function handleSignOut() {
       if (auth) {
         await signOut(auth);
-        showToast("Signed out. Switched to Demo Workspace.", "info");
+        showToast("Signed out.", "info");
       }
     }
 
     // =========================================================================
-    // 5. TOASTS, MODALS & NAVIGATION
+    // 7. TOASTS, MODALS & STRICT NAVIGATION GUARD
     // =========================================================================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
@@ -1301,23 +1400,27 @@
     };
 
     const TAB_META = {
-      dashboard: { title: 'Dashboard Overview', subtitle: 'Course-specific performance, automatic syllabus progress, and mock test insights' },
-      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Dropdown-assisted task scheduling, historical dates, and completion history' },
-      focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Dropdown topic selection, active timer, and Chrome Extension distraction monitor' },
-      mocktests: { title: 'Mock Tests & Post-Exam Marks Entry', subtitle: 'Admin-scheduled external mock tests, score entry, and auto-calculated question analytics' },
-      planner: { title: 'AI Adaptive Study Planner', subtitle: 'Intelligent scheduling prioritizing weak subjects, upcoming exams, and missed tasks' },
-      admin: { title: 'Admin Course & Mock Test Manager', subtitle: 'Upload course subjects & syllabus topics, schedule mock tests, and review study plans' },
-      subjects: { title: 'Automatic Syllabus, Notes & Settings', subtitle: 'Real-time automatic syllabus progress, topic checklists, Drive links, and distraction rules' }
+      dashboard: { title: 'Dashboard Overview', subtitle: 'Unified multi-course performance, automatic syllabus progress, and focus analytics' },
+      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Admin-approved tasks, multi-course filtering, historical dates, and completion log' },
+      focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Dropdown topic selection, active session timer, and Chrome Extension monitor' },
+      mocktests: { title: 'Mock Tests & Post-Exam Marks Entry', subtitle: 'Admin-scheduled external mock tests, score entry, and automatic question analytics' },
+      planner: { title: 'AI Adaptive Study Planner', subtitle: 'Generate course study schedules for Admin review or AI fallback publishing' },
+      admin: { title: 'Admin Course, Plan & DB Manager', subtitle: 'Restricted Admin Console: Create courses, approve student plans, and manage database' },
+      subjects: { title: 'Automatic Syllabus, Notes & Settings', subtitle: 'Real-time automatic syllabus progress, topic checklists, and distraction settings' }
     };
 
     window.switchTab = (tab) => {
+      if (tab === 'admin' && !isAdmin) {
+        showToast("Access Denied: Admin & Course Manager is restricted to Administrator.", "error");
+        return;
+      }
       currentTab = tab;
       document.getElementById('header-title').textContent = TAB_META[tab].title;
       document.getElementById('header-subtitle').textContent = TAB_META[tab].subtitle;
 
       document.querySelectorAll('.nav-item').forEach(btn => {
         const isActive = btn.dataset.tab === tab;
-        btn.className = `nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+        btn.className = `${btn.dataset.tab === 'admin' ? 'admin-only ' : ''}nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
           isActive ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         }`;
       });
@@ -1339,24 +1442,24 @@
       else if (currentTab === 'focus') renderFocus();
       else if (currentTab === 'mocktests') renderMockTests();
       else if (currentTab === 'planner') renderPlanner();
-      else if (currentTab === 'admin') renderAdmin();
+      else if (currentTab === 'admin' && isAdmin) renderAdmin();
       else if (currentTab === 'subjects') renderSubjects();
 
       lucide.createIcons();
     }
 
     function updateAdminBadge() {
-      const pending = appState.studyPlans.filter(p => p.status === 'Pending Review').length;
+      const pending = toArray(appState.reviewQueue).filter(p => p.status === 'Pending Review').length;
       const badge = document.getElementById('nav-admin-badge');
       if (badge) {
-        if (pending > 0) {
+        if (pending > 0 && isAdmin) {
           badge.textContent = pending;
           badge.classList.remove('hidden');
         } else {
           badge.classList.add('hidden');
         }
       }
-      const pendingMocks = getCourseMockTests().filter(m => m.status !== 'Completed').length;
+      const pendingMocks = getCourseMockTests().filter(m => !appState.mockMarks?.[m.id]).length;
       const mockBadge = document.getElementById('nav-mock-badge');
       if (mockBadge) {
         if (pendingMocks > 0) {
@@ -1368,21 +1471,53 @@
       }
     }
 
-    function getSubject(id) {
-      if (id === 'FULL') return { name: 'Full Syllabus Mock', code: 'FULL', color: '#1E3A8A', topics: [] };
-      for (const c of appState.courses) {
-        const found = (c.subjects || []).find(s => s.id === id);
-        if (found) return found;
-      }
-      return { name: 'General Study', code: 'GEN', color: '#64748B', topics: [] };
-    }
+    // To-Do, Focus & Planner State
+    let todoFilter = 'Today';
+    let todoStatusFilter = 'All';
+    let todoSelectedDate = TODAY;
+    let calendarMonth = new Date().getMonth();
+    let calendarYear = new Date().getFullYear();
+    let customRangeStart = addDays(TODAY, -7);
+    let customRangeEnd = TODAY;
+
+    let timerState = {
+      active: false,
+      paused: false,
+      monitoringPaused: false,
+      mode: 'pomodoro25',
+      plannedMinutes: 25,
+      courseId: '',
+      subjectId: '',
+      topic: '',
+      studyMethod: 'Concept Reading',
+      notes: '',
+      totalSeconds: 0,
+      pausedSeconds: 0,
+      distractionSeconds: 0,
+      distractions: [],
+      intervalId: null,
+      extensionConnected: false
+    };
+
+    let plannerHorizon = 'Weekly';
+    let plannerGenerating = false;
+    let adminManagedCourseId = 'course_btech_ee';
 
     // =========================================================================
-    // 6. MODULE 1: DASHBOARD OVERVIEW (DYNAMICALLY SCOPED TO SELECTED COURSE)
+    // 8. MODULE 1: DASHBOARD OVERVIEW (MULTI-COURSE UNIFIED OR FILTERED)
     // =========================================================================
     function renderDashboard() {
-      const course = getActiveCourse();
-      const courseSubjects = getActiveSubjects();
+      const scopedCourses = getScopedCourses();
+      const scopeLabel = appState.profile.courseFilter === 'ALL'
+        ? `All Enrolled Courses (${scopedCourses.length})`
+        : `${scopedCourses[0]?.name} (${scopedCourses[0]?.code})`;
+
+      const dailyGoalTotal = scopedCourses.reduce((acc, c) => acc + Number(c.dailyGoalHours || 5), 0);
+      const focusTarget = scopedCourses.length
+        ? Math.round(scopedCourses.reduce((acc, c) => acc + Number(c.focusTargetPct || 90), 0) / scopedCourses.length)
+        : 90;
+
+      const courseSubjects = getScopedSubjects();
       const courseTasks = getCourseTasks();
       const courseSessions = getCourseSessions();
       const courseMocks = getCourseMockTests();
@@ -1397,7 +1532,6 @@
       const avgFocus = courseSessions.length
         ? Math.round(courseSessions.reduce((acc, s) => acc + s.focusPct, 0) / courseSessions.length)
         : 100;
-      const focusTarget = course.focusTargetPct || 90;
 
       const subjectsWithProgress = courseSubjects.map(sub => ({
         ...sub,
@@ -1410,64 +1544,62 @@
         .map(s => ({ ...s, daysLeft: daysBetween(TODAY, s.examDate) }))
         .sort((a, b) => a.daysLeft - b.daysLeft);
 
-      const pendingMocks = courseMocks.filter(m => m.status !== 'Completed');
+      const pendingMocks = courseMocks.filter(m => !appState.mockMarks?.[m.id]);
 
       const recs = [];
       if (weakSubjects.length > 0) {
-        recs.push(`For <strong>${course.name}</strong>, prioritize <strong>${weakSubjects[0].name}</strong> (auto syllabus progress: <strong>${weakSubjects[0].auto.pct}%</strong> — ${weakSubjects[0].auto.breakdown}).`);
+        recs.push(`Prioritize <strong>${weakSubjects[0].name}</strong> (${weakSubjects[0].courseCode}) — auto syllabus progress is <strong>${weakSubjects[0].auto.pct}%</strong> (${weakSubjects[0].auto.breakdown}).`);
       } else {
-        recs.push(`Course <strong>${course.name}</strong> currently has blank subjects. Go to <strong>Admin & Course Manager</strong> to add subjects & syllabus topics.`);
+        recs.push(`Enrolled courses currently have blank subjects. ${isAdmin ? 'Add subjects in Admin & Course Manager.' : 'Ask your Admin to upload course subjects or add self-study tasks.'}`);
       }
       if (pendingMocks.length > 0) {
-        recs.push(`You have <strong>${pendingMocks.length} scheduled mock test(s)</strong> (next: <strong>${pendingMocks[0].name}</strong> on ${pendingMocks[0].scheduledDate}). Enter marks after completing on the test portal.`);
+        recs.push(`You have <strong>${pendingMocks.length} scheduled mock test(s)</strong> (next: <strong>${pendingMocks[0].name}</strong> on ${pendingMocks[0].scheduledDate}).`);
       }
       if (missedTasks > 0) {
-        recs.push(`You have <strong>${missedTasks} missed task(s)</strong> in ${course.code}. Use the AI Adaptive Planner to reschedule them.`);
+        recs.push(`You have <strong>${missedTasks} missed task(s)</strong>. Use the AI Adaptive Planner to reschedule them.`);
       }
-      if (avgFocus < focusTarget) {
-        recs.push(`Course focus is <strong>${avgFocus}%</strong> (below ${course.code} target of <strong>${focusTarget}%</strong>).`);
-      } else {
-        recs.push(`Focus score at <strong>${avgFocus}%</strong> (target ${focusTarget}%). Keep building your study momentum!`);
-      }
+      recs.push(`Combined daily study target across ${scopeLabel}: <strong>${dailyGoalTotal}h</strong> · Focus target: <strong>${focusTarget}%</strong>.`);
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <span class="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">${course.code}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">${appState.profile.courseFilter === 'ALL' ? 'MULTI-COURSE' : scopedCourses[0]?.code}</span>
             <div>
-              <h2 class="text-sm font-bold text-slate-900">${course.name}</h2>
-              <p class="text-[11px] text-slate-500">${courseSubjects.length} Subjects · Daily Target: ${course.dailyGoalHours}h · Focus Benchmark: ${focusTarget}% · ${courseMocks.length} Mock Tests</p>
+              <h2 class="text-sm font-bold text-slate-900">${scopeLabel}</h2>
+              <p class="text-[11px] text-slate-500">${courseSubjects.length} Subjects · Daily Goal: ${dailyGoalTotal}h · Focus Target: ${focusTarget}% · ${courseMocks.length} Mock Tests</p>
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <button onclick="switchTab('mocktests')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Mock Tests (${courseMocks.length})
+            <button onclick="openEnrollCoursesModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i> Manage Enrolled Courses
             </button>
-            <button onclick="switchTab('admin')" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
-              <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Manage Course
-            </button>
+            ${isAdmin ? `
+              <button onclick="switchTab('admin')" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Admin Panel
+              </button>
+            ` : ''}
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Study (${course.code})</span>
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Study</span>
               <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></div>
             </div>
             <div class="flex items-baseline gap-2">
               <span class="text-2xl font-bold text-slate-900">${formatMinsToHrs(todayActualMins)}</span>
-              <span class="text-xs text-slate-500">/ ${course.dailyGoalHours}h planned</span>
+              <span class="text-xs text-slate-500">/ ${dailyGoalTotal}h planned</span>
             </div>
             <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-              <div class="bg-blue-600 h-full rounded-full" style="width: ${Math.min(100, Math.round((todayActualMins / (course.dailyGoalHours * 60)) * 100))}%"></div>
+              <div class="bg-blue-600 h-full rounded-full" style="width: ${Math.min(100, Math.round((todayActualMins / Math.max(1, dailyGoalTotal * 60)) * 100))}%"></div>
             </div>
           </div>
 
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Course Tasks</span>
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Unified To-Do Tasks</span>
               <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
             </div>
             <div class="flex items-center gap-4">
@@ -1488,7 +1620,7 @@
               <span class="text-2xl font-bold ${avgFocus >= focusTarget ? 'text-emerald-600' : 'text-amber-600'}">${avgFocus}%</span>
               <span class="text-xs text-red-500 font-medium">${totalDistractionMins}m distraction</span>
             </div>
-            <p class="text-[11px] text-slate-400 mt-2">Across ${courseSessions.length} ${course.code} study sessions</p>
+            <p class="text-[11px] text-slate-400 mt-2">Across ${courseSessions.length} logged study sessions</p>
           </div>
 
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-300 transition" onclick="switchTab('mocktests')">
@@ -1497,12 +1629,12 @@
               <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></div>
             </div>
             ${(() => {
-              const completedM = courseMocks.filter(m => m.status === 'Completed' && m.result);
-              const avgAcc = completedM.length ? Math.round(completedM.reduce((a, m) => a + m.result.accuracyPct, 0) / completedM.length) : 0;
+              const completedMarks = courseMocks.map(m => appState.mockMarks?.[m.id]).filter(Boolean);
+              const avgAcc = completedMarks.length ? Math.round(completedMarks.reduce((a, r) => a + Number(r.accuracyPct || 0), 0) / completedMarks.length) : 0;
               return `
                 <div class="flex items-baseline gap-2">
-                  <span class="text-2xl font-bold text-slate-900">${completedM.length ? avgAcc + '% Acc' : 'No Scores'}</span>
-                  <span class="text-xs text-blue-600 font-semibold">${completedM.length}/${courseMocks.length} Done</span>
+                  <span class="text-2xl font-bold text-slate-900">${completedMarks.length ? avgAcc + '% Acc' : 'No Scores'}</span>
+                  <span class="text-xs text-blue-600 font-semibold">${completedMarks.length}/${courseMocks.length} Done</span>
                 </div>
                 <p class="text-[11px] text-slate-400 mt-2">Click to enter external test marks</p>
               `;
@@ -1514,8 +1646,8 @@
           <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h2 class="text-sm font-bold text-slate-900">Weekly Productivity — ${course.name}</h2>
-                <p class="text-xs text-slate-500">Planned (${course.dailyGoalHours}h/day) vs Actual study hours</p>
+                <h2 class="text-sm font-bold text-slate-900">Weekly Productivity — ${scopeLabel}</h2>
+                <p class="text-xs text-slate-500">Planned (${dailyGoalTotal}h/day) vs Actual study hours</p>
               </div>
               <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700">7-Day View</span>
             </div>
@@ -1544,7 +1676,7 @@
               ${subjectsWithProgress.length ? subjectsWithProgress.map(sub => `
                 <div>
                   <div class="flex items-center justify-between text-xs mb-1">
-                    <span class="font-semibold text-slate-800 truncate pr-2">${sub.name}</span>
+                    <span class="font-semibold text-slate-800 truncate pr-2">${sub.name} <span class="text-[10px] text-slate-400">(${sub.courseCode})</span></span>
                     <span class="font-bold text-blue-600 shrink-0">${sub.auto.pct}%</span>
                   </div>
                   <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -1554,8 +1686,7 @@
                 </div>
               `).join('') : `
                 <div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
-                  <p class="text-xs text-slate-500">No subjects added yet for ${course.code}.</p>
-                  <button onclick="switchTab('admin')" class="px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg">+ Add Subjects in Admin</button>
+                  <p class="text-xs text-slate-500">No subjects uploaded yet for ${scopeLabel}.</p>
                 </div>
               `}
             </div>
@@ -1567,25 +1698,28 @@
               <button onclick="switchTab('mocktests')" class="text-xs text-blue-600 hover:underline font-medium">All Mocks</button>
             </div>
             <div class="space-y-2.5">
-              ${courseMocks.slice(0, 2).map(m => `
-                <div class="flex items-center justify-between p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
-                  <div class="min-w-0 pr-2">
-                    <p class="text-xs font-bold text-indigo-950 truncate">📝 ${m.name}</p>
-                    <p class="text-[11px] text-indigo-700">${getSubject(m.subjectId).name} · ${m.scheduledDate}</p>
+              ${courseMocks.slice(0, 2).map(m => {
+                const r = appState.mockMarks?.[m.id];
+                return `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                    <div class="min-w-0 pr-2">
+                      <p class="text-xs font-bold text-indigo-950 truncate">📝 ${m.name}</p>
+                      <p class="text-[11px] text-indigo-700">${getCourseById(m.courseId).code} · ${getSubject(m.subjectId).name} · ${m.scheduledDate}</p>
+                    </div>
+                    ${r
+                      ? `<span class="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-100 text-emerald-800 shrink-0">${r.marksObtained}/${r.fullMarks}</span>`
+                      : `<button onclick="openMockResultModal('${m.id}')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shrink-0">Enter Marks</button>`
+                    }
                   </div>
-                  ${m.status === 'Completed' && m.result
-                    ? `<span class="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-100 text-emerald-800 shrink-0">${m.result.marksObtained}/${m.result.fullMarks}</span>`
-                    : `<button onclick="openMockResultModal('${m.id}')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shrink-0">Enter Marks</button>`
-                  }
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
               ${upcomingExams.map(ex => {
                 const badgeColor = ex.daysLeft <= 10 ? 'bg-red-50 text-red-700 border-red-200' : ex.daysLeft <= 20 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
                 return `
                   <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
                     <div class="min-w-0 pr-2">
                       <p class="text-xs font-bold text-slate-900 truncate">${ex.examTitle || ex.name}</p>
-                      <p class="text-[11px] text-slate-500">${ex.name} (${ex.code}) · ${ex.examDate}</p>
+                      <p class="text-[11px] text-slate-500">${ex.courseCode} · ${ex.name} · ${ex.examDate}</p>
                     </div>
                     <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg border shrink-0 ${badgeColor}">
                       ${ex.daysLeft >= 0 ? `${ex.daysLeft}d left` : 'Passed'}
@@ -1601,7 +1735,7 @@
             <div>
               <div class="flex items-center gap-2 mb-4">
                 <div class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
-                <h2 class="text-sm font-bold">AI Recommendations (${course.code})</h2>
+                <h2 class="text-sm font-bold">AI Recommendations</h2>
               </div>
               <ul class="space-y-3 text-xs text-slate-300 leading-relaxed">
                 ${recs.map(r => `<li class="flex items-start gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 shrink-0"></span><span>${r}</span></li>`).join('')}
@@ -1620,7 +1754,7 @@
       for (let i = 6; i >= 0; i--) {
         const dStr = addDays(TODAY, -i);
         days.push(dStr.slice(5));
-        plannedData.push(course.dailyGoalHours);
+        plannedData.push(dailyGoalTotal);
         const mins = courseSessions.filter(s => s.date === dStr).reduce((a, b) => a + b.totalSeconds / 3600, 0);
         actualData.push(Number(mins.toFixed(2)));
       }
@@ -1668,7 +1802,7 @@
     }
 
     // =========================================================================
-    // 7. MODULE 2: SMART TO-DO LIST & HISTORICAL DATE TRACKING (COURSE-SCOPED)
+    // 9. MODULE 2: SMART TO-DO LIST & HISTORICAL DATE TRACKING
     // =========================================================================
     function getFilteredTasks() {
       let list = [...getCourseTasks()];
@@ -1830,19 +1964,26 @@
                 const sub = t.subjectId === '__OTHER__'
                   ? { name: t.customSubjectName || 'General Study', color: '#64748B' }
                   : getSubject(t.subjectId);
+                const crs = getCourseById(t.courseId);
                 const isMissed = !t.completed && t.scheduledDate < TODAY;
                 const isCompletedLate = t.completed && t.completedAt && t.completedAt > t.scheduledDate;
                 const prioBadge = t.priority === 'High' ? 'bg-red-50 text-red-700' : t.priority === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
+                const sourceBadge = t.source === 'Admin Approved'
+                  ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-100 text-emerald-800">✓ Admin Approved</span>'
+                  : t.source === 'AI Fallback'
+                  ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-indigo-100 text-indigo-800">✨ AI Fallback</span>'
+                  : '';
 
                 return `
                   <div class="bg-white p-4 rounded-2xl border ${isMissed ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-sm flex items-start gap-3.5 transition hover:border-blue-300">
                     <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskComplete('${t.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
                     <div class="flex-1 min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-navy-900 text-white">${crs.code}</span>
                         <h3 class="text-sm font-bold ${t.completed ? 'line-through text-slate-400' : 'text-slate-900'}">${t.title}</h3>
+                        ${sourceBadge}
                         <span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${prioBadge}">${t.priority}</span>
-                        <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-blue-50 text-blue-700">${t.category}</span>
-                        ${t.recurring !== 'None' ? `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-indigo-50 text-indigo-700">↻ ${t.recurring}</span>` : ''}
+                        <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-blue-50 text-blue-700">${t.studyMethod || t.category}</span>
                         ${isMissed ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-red-100 text-red-700">Missed / Overdue</span>` : ''}
                         ${isCompletedLate ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800">Completed Late (${t.completedAt})</span>` : ''}
                       </div>
@@ -1856,7 +1997,8 @@
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       <button onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                      <button onclick="deleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      <!-- ADMIN-ONLY DELETE BUTTON -->
+                      <button onclick="deleteTask('${t.id}')" class="admin-only p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Admin Delete from RTDB"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                   </div>
                 `;
@@ -1864,7 +2006,7 @@
                 <div class="bg-white p-10 rounded-2xl border border-slate-200 text-center">
                   <i data-lucide="clipboard-check" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
                   <p class="text-sm font-semibold text-slate-700">No tasks found for this filter</p>
-                  <p class="text-xs text-slate-400 mt-1">Select another date on the calendar or add a new task.</p>
+                  <p class="text-xs text-slate-400 mt-1">Select another date on the calendar, enroll in courses, or add a task.</p>
                 </div>
               `}
             </div>
@@ -1895,62 +2037,85 @@
       lucide.createIcons();
     };
 
-    window.toggleTaskComplete = (taskId) => {
+    window.toggleTaskComplete = async (taskId) => {
       const task = appState.tasks.find(t => t.id === taskId);
       if (!task) return;
       task.completed = !task.completed;
       task.completedAt = task.completed ? TODAY : null;
-      saveState();
+      await saveTaskItemToRTDB(task);
       showToast(task.completed ? `Marked "${task.title}" completed on ${TODAY}.` : `Task unmarked as incomplete.`, task.completed ? 'success' : 'info');
       renderCurrentTab();
     };
 
-    window.deleteTask = (taskId) => {
+    window.deleteTask = async (taskId) => {
+      if (!requireAdmin("delete tasks from the database")) return;
       appState.tasks = appState.tasks.filter(t => t.id !== taskId);
-      saveState();
-      showToast("Task deleted.", "info");
+      if (currentUser && db) {
+        await remove(ref(db, `studyflow/users/${currentUser.uid}/tasks/${taskId}`));
+      }
+      showToast("Task permanently deleted from RTDB by Admin.", "info");
       renderCurrentTab();
     };
 
     window.openTaskModal = (taskId = null, defaultDate = TODAY) => {
       const t = taskId ? appState.tasks.find(x => x.id === taskId) : null;
-      const courseSubjects = getActiveSubjects();
+      const enrolledCourses = getEnrolledCourses();
+      const initialCourseId = t ? (t.courseId || enrolledCourses[0]?.id) : getPrimaryActiveCourse().id;
+      const initCourseObj = getCourseById(initialCourseId);
+      const courseSubjects = toArray(initCourseObj.subjects);
+
       const initialSubId = t ? t.subjectId : (courseSubjects[0]?.id || '__OTHER__');
       const isCustomSub = !courseSubjects.some(s => s.id === initialSubId);
-
       const initialSub = courseSubjects.find(s => s.id === initialSubId);
-      const topicOptions = (initialSub?.topics || []).map(tp => tp.name);
+      const topicOptions = toArray(initialSub?.topics).map(tp => tp.name);
       const allPresets = [...topicOptions, ...STANDARD_TASK_TEMPLATES];
       const isCustomTitle = t && !allPresets.includes(t.title);
+      const isCustomMethod = t && t.studyMethod && !STUDY_METHODS.includes(t.studyMethod);
 
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-slate-900">${t ? 'Edit Task' : 'Create Task (Dropdown Quick-Select)'} — ${getActiveCourse().code}</h3>
+          <h3 class="text-base font-bold text-slate-900">${t ? 'Edit Study Task' : 'Create Study Task (Low-Typing Dropdowns)'}</h3>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')" class="space-y-3.5 text-xs">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">1. Select Course Subject *</label>
-            <select id="tf-subject-select" onchange="onTaskSubjectDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
-              ${courseSubjects.map(s => `<option value="${s.id}" ${initialSubId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
-              <option value="__OTHER__" ${isCustomSub ? 'selected' : ''}>Other (Type custom subject...)</option>
-            </select>
-            <input type="text" id="tf-subject-custom" value="${isCustomSub && t ? (t.customSubjectName || '') : ''}" placeholder="Enter custom subject name..." class="${isCustomSub ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">1. Enrolled Course *</label>
+              <select id="tf-course-select" onchange="onTaskCourseDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold">
+                ${enrolledCourses.map(c => `<option value="${c.id}" ${initialCourseId === c.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">2. Subject *</label>
+              <select id="tf-subject-select" onchange="onTaskSubjectDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+                ${courseSubjects.map(s => `<option value="${s.id}" ${initialSubId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
+                <option value="__OTHER__" ${isCustomSub ? 'selected' : ''}>Other (Custom subject...)</option>
+              </select>
+            </div>
           </div>
 
+          <input type="text" id="tf-subject-custom" value="${isCustomSub && t ? (t.customSubjectName || '') : ''}" placeholder="Enter custom subject name..." class="${isCustomSub ? '' : 'hidden'} w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
+
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">2. Select Study Task / Syllabus Topic *</label>
+            <label class="block font-semibold text-slate-700 mb-1">3. Study Topic / Action *</label>
             <select id="tf-title-select" onchange="onTaskTitleDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
               ${topicOptions.length ? `<optgroup label="Syllabus Topics">${topicOptions.map(tp => `<option value="${tp}" ${t && t.title === tp ? 'selected' : ''}>📘 ${tp}</option>`).join('')}</optgroup>` : ''}
-              <optgroup label="Standard Study Actions">
+              <optgroup label="Standard Study Templates">
                 ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}" ${t && t.title === tpl ? 'selected' : ''}>${tpl}</option>`).join('')}
               </optgroup>
-              <option value="__OTHER__" ${isCustomTitle ? 'selected' : ''}>Other (Type custom task...)</option>
+              <option value="__OTHER__" ${isCustomTitle ? 'selected' : ''}>Other (Type custom topic...)</option>
             </select>
-            <input type="text" id="tf-title-custom" value="${isCustomTitle ? t.title : ''}" placeholder="Type custom task title..." class="${isCustomTitle ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
+            <input type="text" id="tf-title-custom" value="${isCustomTitle ? t.title : ''}" placeholder="Type custom topic title..." class="${isCustomTitle ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">4. Study Method</label>
+              <select id="tf-method-select" onchange="onTaskMethodDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${STUDY_METHODS.map(m => `<option value="${m}" ${t && t.studyMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+                <option value="__OTHER__" ${isCustomMethod ? 'selected' : ''}>Other...</option>
+              </select>
+            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Category</label>
               <select id="tf-category" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
@@ -1964,6 +2129,8 @@
               </select>
             </div>
           </div>
+
+          <input type="text" id="tf-method-custom" value="${isCustomMethod ? t.studyMethod : ''}" placeholder="Enter custom study method..." class="${isCustomMethod ? '' : 'hidden'} w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
 
           <div class="grid grid-cols-3 gap-3">
             <div>
@@ -2001,20 +2168,33 @@
       `);
     };
 
+    window.onTaskCourseDropdownChange = (courseId) => {
+      const c = getCourseById(courseId);
+      const subs = toArray(c.subjects);
+      const subSel = document.getElementById('tf-subject-select');
+      if (subSel) {
+        subSel.innerHTML = `
+          ${subs.map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+          <option value="__OTHER__">Other (Custom subject...)</option>
+        `;
+        onTaskSubjectDropdownChange(subSel.value);
+      }
+    };
+
     window.onTaskSubjectDropdownChange = (val) => {
       const customSubInp = document.getElementById('tf-subject-custom');
       const titleSel = document.getElementById('tf-title-select');
       if (customSubInp) customSubInp.classList.toggle('hidden', val !== '__OTHER__');
 
       if (titleSel) {
-        const sub = getActiveSubjects().find(s => s.id === val);
-        const topics = (sub?.topics || []).map(tp => tp.name);
+        const sub = getSubject(val);
+        const topics = toArray(sub?.topics).map(tp => tp.name);
         titleSel.innerHTML = `
           ${topics.length ? `<optgroup label="Syllabus Topics">${topics.map(tp => `<option value="${tp}">📘 ${tp}</option>`).join('')}</optgroup>` : ''}
-          <optgroup label="Standard Study Actions">
+          <optgroup label="Standard Study Templates">
             ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}">${tpl}</option>`).join('')}
           </optgroup>
-          <option value="__OTHER__">Other (Type custom task...)</option>
+          <option value="__OTHER__">Other (Type custom topic...)</option>
         `;
         onTaskTitleDropdownChange(titleSel.value);
       }
@@ -2025,49 +2205,59 @@
       if (customTitleInp) customTitleInp.classList.toggle('hidden', val !== '__OTHER__');
     };
 
-    window.saveTaskForm = (e, existingId) => {
+    window.onTaskMethodDropdownChange = (val) => {
+      const customMethodInp = document.getElementById('tf-method-custom');
+      if (customMethodInp) customMethodInp.classList.toggle('hidden', val !== '__OTHER__');
+    };
+
+    window.saveTaskForm = async (e, existingId) => {
       e.preventDefault();
+      const courseId = document.getElementById('tf-course-select').value;
       const subSel = document.getElementById('tf-subject-select').value;
       const customSub = document.getElementById('tf-subject-custom').value.trim();
       const titleSel = document.getElementById('tf-title-select').value;
       const customTitle = document.getElementById('tf-title-custom').value.trim();
+      const methodSel = document.getElementById('tf-method-select').value;
+      const customMethod = document.getElementById('tf-method-custom').value.trim();
 
       const finalTitle = titleSel === '__OTHER__' ? (customTitle || 'Custom Study Task') : titleSel;
+      const finalMethod = methodSel === '__OTHER__' ? (customMethod || 'Self Study') : methodSel;
 
+      const existing = existingId ? appState.tasks.find(t => t.id === existingId) : null;
       const payload = {
         id: existingId || uid(),
-        courseId: getActiveCourse().id,
+        courseId,
         title: finalTitle,
         description: document.getElementById('tf-desc').value.trim(),
         subjectId: subSel,
         customSubjectName: subSel === '__OTHER__' ? (customSub || 'General') : '',
+        studyMethod: finalMethod,
         category: document.getElementById('tf-category').value,
         priority: document.getElementById('tf-priority').value,
         scheduledDate: document.getElementById('tf-date').value,
         deadline: document.getElementById('tf-deadline').value,
         reminder: document.getElementById('tf-reminder').value,
         recurring: document.getElementById('tf-recurring').value,
-        completed: false,
-        completedAt: null
+        source: existing?.source || 'Self Added',
+        completed: existing ? existing.completed : false,
+        completedAt: existing ? existing.completedAt : null
       };
+
       if (existingId) {
         const idx = appState.tasks.findIndex(t => t.id === existingId);
-        if (idx !== -1) {
-          payload.completed = appState.tasks[idx].completed;
-          payload.completedAt = appState.tasks[idx].completedAt;
-          appState.tasks[idx] = payload;
-        }
+        if (idx !== -1) appState.tasks[idx] = payload;
       } else {
         appState.tasks.unshift(payload);
       }
-      saveState();
+
+      await saveTaskItemToRTDB(payload);
       closeCustomModal();
-      showToast(existingId ? "Task updated." : "Task added & syllabus progress updated.", "success");
+      showToast(existingId ? "Task updated & synced." : "Task added & synced to RTDB.", "success");
       renderCurrentTab();
     };
 
     // =========================================================================
-    // 8. MODULE 3: FOCUS TIMER & DISTRACTION MONITORING + EXTENSION BRIDGE
+    // 10. MODULE 3: FOCUS TIMER & DISTRACTION MONITORING + EXTENSION BRIDGE
     // =========================================================================
     window.addEventListener('message', (event) => {
       if (!event.data || typeof event.data !== 'object') return;
@@ -2142,11 +2332,15 @@
 
     window.startFocusSession = () => {
       if (timerState.active) return;
+      const crsSel = document.getElementById('focus-course-select')?.value || timerState.courseId;
       const subSel = document.getElementById('focus-subject-select')?.value || timerState.subjectId;
       const topicSel = document.getElementById('focus-topic-select')?.value || '';
       const customTopic = document.getElementById('focus-topic-custom')?.value.trim() || '';
+      const methodSel = document.getElementById('focus-method-select')?.value || 'Concept Reading';
 
+      timerState.courseId = crsSel;
       timerState.subjectId = subSel;
+      timerState.studyMethod = methodSel;
       timerState.topic = topicSel === '__OTHER__' ? (customTopic || 'Focused Study') : (topicSel || 'Focused Study');
       timerState.notes = document.getElementById('focus-notes')?.value || '';
       timerState.active = true;
@@ -2199,7 +2393,7 @@
       lucide.createIcons();
     };
 
-    window.endFocusSession = () => {
+    window.endFocusSession = async () => {
       if (!timerState.active) return;
       clearInterval(timerState.intervalId);
       timerState.active = false;
@@ -2216,9 +2410,10 @@
       const focusedSeconds = Math.max(0, timerState.totalSeconds - timerState.distractionSeconds);
       const sessionRecord = {
         id: uid(),
-        courseId: getActiveCourse().id,
+        courseId: timerState.courseId || getPrimaryActiveCourse().id,
         subjectId: timerState.subjectId,
         topic: timerState.topic,
+        studyMethod: timerState.studyMethod,
         date: TODAY,
         plannedMinutes: timerState.plannedMinutes,
         totalSeconds: Math.max(1, timerState.totalSeconds),
@@ -2230,7 +2425,7 @@
       };
 
       appState.sessions.unshift(sessionRecord);
-      saveState();
+      await saveSessionItemToRTDB(sessionRecord);
 
       openCustomModal(`
         <div class="text-center mb-5">
@@ -2238,7 +2433,7 @@
             <i data-lucide="award" class="w-6 h-6"></i>
           </div>
           <h3 class="text-lg font-bold text-slate-900">Session Focus & Distraction Report</h3>
-          <p class="text-xs text-slate-500">${getSubject(sessionRecord.subjectId).name} — ${sessionRecord.topic}</p>
+          <p class="text-xs text-slate-500">${getCourseById(sessionRecord.courseId).code} · ${getSubject(sessionRecord.subjectId).name} — ${sessionRecord.topic}</p>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-4 text-center">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -2258,9 +2453,6 @@
             <p class="text-base font-bold text-slate-800">${sessionRecord.distractions.length}</p>
           </div>
         </div>
-        <p class="text-[11px] text-slate-400 bg-slate-50 p-2.5 rounded-xl mb-4">
-          Privacy Note: Distraction analytics only record monitored tab visits detected during active study sessions.
-        </p>
         <button onclick="closeCustomModal()" class="w-full py-2.5 bg-navy-900 text-white text-xs font-semibold rounded-xl">Close & Save Report</button>
       `);
 
@@ -2276,14 +2468,16 @@
       lucide.createIcons();
     };
 
-    window.addDistractingSite = (e) => {
+    window.addDistractingSite = async (e) => {
       e.preventDefault();
       const inp = document.getElementById('new-dist-site');
       const site = inp.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
       if (!site) return;
       if (!appState.settings.distractingSites.includes(site)) {
         appState.settings.distractingSites.push(site);
-        saveState();
+        if (currentUser && db) {
+          await set(ref(db, `studyflow/users/${currentUser.uid}/settings/distractingSites`), appState.settings.distractingSites);
+        }
         showToast(`Added ${site} to monitored websites.`, "success");
       }
       inp.value = '';
@@ -2291,25 +2485,31 @@
       lucide.createIcons();
     };
 
-    window.removeDistractingSite = (site) => {
+    window.removeDistractingSite = async (site) => {
       appState.settings.distractingSites = appState.settings.distractingSites.filter(s => s !== site);
-      saveState();
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/settings/distractingSites`), appState.settings.distractingSites);
+      }
       renderFocus();
       lucide.createIcons();
     };
 
     function renderFocus() {
-      const course = getActiveCourse();
-      const courseSubjects = getActiveSubjects();
-      const courseSessions = getCourseSessions();
+      const enrolledCourses = getEnrolledCourses();
+      if (!timerState.courseId || !enrolledCourses.some(c => c.id === timerState.courseId)) {
+        timerState.courseId = getPrimaryActiveCourse().id;
+      }
+      const focusCourse = getCourseById(timerState.courseId);
+      const courseSubjects = toArray(focusCourse.subjects);
       if (!courseSubjects.some(s => s.id === timerState.subjectId) && timerState.subjectId !== '__OTHER__') {
         timerState.subjectId = courseSubjects[0]?.id || '__OTHER__';
       }
 
       const activeSubObj = courseSubjects.find(s => s.id === timerState.subjectId);
-      const subTopics = (activeSubObj?.topics || []).map(t => t.name);
+      const subTopics = toArray(activeSubObj?.topics).map(t => t.name);
       const focusPresets = [...subTopics, ...STANDARD_TASK_TEMPLATES];
       const currentTopicIsCustom = timerState.topic && !focusPresets.includes(timerState.topic);
+      const courseSessions = getCourseSessions();
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
@@ -2321,11 +2521,9 @@
                 <button onclick="setFocusMode('pomodoro50', 50)" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${timerState.mode === 'pomodoro50' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Deep Work 50/10</button>
                 <button onclick="setFocusMode('custom', 45)" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${timerState.mode === 'custom' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Custom</button>
               </div>
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${timerState.extensionConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
-                  Extension: ${timerState.extensionConnected ? 'Connected' : 'Bridge Ready'}
-                </span>
-              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${timerState.extensionConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                Extension: ${timerState.extensionConnected ? 'Connected' : 'Bridge Ready'}
+              </span>
             </div>
 
             <div class="py-8 rounded-2xl bg-navy-900 text-white text-center relative overflow-hidden">
@@ -2370,26 +2568,38 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Select Subject (${course.code})</label>
+                <label class="block font-semibold text-slate-700 mb-1">Enrolled Course</label>
+                <select id="focus-course-select" onchange="onFocusCourseDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold">
+                  ${enrolledCourses.map(c => `<option value="${c.id}" ${timerState.courseId === c.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Subject</label>
                 <select id="focus-subject-select" onchange="onFocusSubjectDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
                   ${courseSubjects.map(s => `<option value="${s.id}" ${timerState.subjectId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
                   <option value="__OTHER__" ${timerState.subjectId === '__OTHER__' ? 'selected' : ''}>Other (General Study)</option>
                 </select>
               </div>
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Select Syllabus Topic / Method</label>
+                <label class="block font-semibold text-slate-700 mb-1">Study Method</label>
+                <select id="focus-method-select" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+                  ${STUDY_METHODS.map(m => `<option value="${m}" ${timerState.studyMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block font-semibold text-slate-700 mb-1">Topic / Chapter (Dropdown or Custom)</label>
                 <select id="focus-topic-select" onchange="onFocusTopicDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
                   ${subTopics.length ? `<optgroup label="Syllabus Topics">${subTopics.map(tp => `<option value="${tp}" ${timerState.topic === tp ? 'selected' : ''}>📘 ${tp}</option>`).join('')}</optgroup>` : ''}
-                  <optgroup label="Study Method">
+                  <optgroup label="Study Templates">
                     ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}" ${timerState.topic === tpl ? 'selected' : ''}>${tpl}</option>`).join('')}
                   </optgroup>
                   <option value="__OTHER__" ${currentTopicIsCustom ? 'selected' : ''}>Other (Type custom topic...)</option>
                 </select>
                 <input type="text" id="focus-topic-custom" value="${currentTopicIsCustom ? timerState.topic : ''}" ${timerState.active ? 'disabled' : ''} placeholder="Type custom topic..." class="${currentTopicIsCustom ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
               </div>
-              <div class="sm:col-span-2">
+              <div class="sm:col-span-3">
                 <label class="block font-semibold text-slate-700 mb-1">Session Notes (Optional)</label>
                 <textarea id="focus-notes" rows="2" placeholder="Jot down key takeaways or blockers..." class="w-full px-3 py-2 border border-slate-200 rounded-xl">${timerState.notes}</textarea>
               </div>
@@ -2428,12 +2638,12 @@
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <h2 class="text-sm font-bold text-slate-900 mb-3">Recent Study Sessions (${course.code})</h2>
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Recent Study Sessions</h2>
               <div class="space-y-2.5">
                 ${courseSessions.length ? courseSessions.slice(0, 5).map(s => `
                   <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between">
                     <div class="min-w-0 pr-2">
-                      <p class="font-bold text-slate-800 truncate">${getSubject(s.subjectId).name}</p>
+                      <p class="font-bold text-slate-800 truncate">${getCourseById(s.courseId).code} · ${getSubject(s.subjectId).name}</p>
                       <p class="text-[11px] text-slate-500 truncate">${s.topic} · ${s.date}</p>
                     </div>
                     <div class="text-right shrink-0">
@@ -2441,7 +2651,7 @@
                       <span class="text-[10px] font-semibold text-emerald-600">${s.focusPct}% Focus</span>
                     </div>
                   </div>
-                `).join('') : '<p class="text-xs text-slate-400">No study sessions logged yet for this course.</p>'}
+                `).join('') : '<p class="text-xs text-slate-400">No study sessions logged yet.</p>'}
               </div>
             </div>
           </div>
@@ -2449,10 +2659,19 @@
       `;
     }
 
+    window.onFocusCourseDropdownChange = (val) => {
+      timerState.courseId = val;
+      const subs = toArray(getCourseById(val).subjects);
+      timerState.subjectId = subs[0]?.id || '__OTHER__';
+      timerState.topic = toArray(subs[0]?.topics)[0]?.name || STANDARD_TASK_TEMPLATES[0];
+      renderFocus();
+      lucide.createIcons();
+    };
+
     window.onFocusSubjectDropdownChange = (val) => {
       timerState.subjectId = val;
-      const sub = getActiveSubjects().find(s => s.id === val);
-      const firstTopic = (sub?.topics || [])[0];
+      const sub = getSubject(val);
+      const firstTopic = toArray(sub?.topics)[0];
       timerState.topic = firstTopic ? firstTopic.name : STANDARD_TASK_TEMPLATES[0];
       renderFocus();
       lucide.createIcons();
@@ -2465,25 +2684,24 @@
     };
 
     // =========================================================================
-    // 8B. MODULE: MOCK TESTS & POST-EXAM MARKS ENTRY (ADMIN SCHEDULE + AUTO CALC)
+    // 11. MODULE 4: MOCK TESTS & POST-EXAM MARKS ENTRY
     // =========================================================================
     function renderMockTests() {
-      const course = getActiveCourse();
       const courseMocks = getCourseMockTests();
-      const completedMocks = courseMocks.filter(m => m.status === 'Completed' && m.result);
+      const completedMocks = courseMocks.filter(m => appState.mockMarks?.[m.id]);
 
       const avgAccuracy = completedMocks.length
-        ? (completedMocks.reduce((a, m) => a + Number(m.result.accuracyPct || 0), 0) / completedMocks.length).toFixed(1)
+        ? (completedMocks.reduce((a, m) => a + Number(appState.mockMarks[m.id].accuracyPct || 0), 0) / completedMocks.length).toFixed(1)
         : 0;
       const avgScorePct = completedMocks.length
-        ? (completedMocks.reduce((a, m) => a + Number(m.result.scorePct || 0), 0) / completedMocks.length).toFixed(1)
+        ? (completedMocks.reduce((a, m) => a + Number(appState.mockMarks[m.id].scorePct || 0), 0) / completedMocks.length).toFixed(1)
         : 0;
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <p class="text-xs text-slate-500">Scheduled Mocks (${course.code})</p>
+            <p class="text-xs text-slate-500">Scheduled Mocks</p>
             <p class="text-2xl font-bold text-slate-900 mt-1">${courseMocks.length}</p>
             <p class="text-[11px] text-slate-400 mt-1">Scheduled exclusively by Admin</p>
           </div>
@@ -2506,12 +2724,7 @@
 
         ${completedMocks.length ? `
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h2 class="text-sm font-bold text-slate-900">Mock Test Score % vs Accuracy % Trend</h2>
-                <p class="text-xs text-slate-500">Post-exam telemetry logged from external test portals</p>
-              </div>
-            </div>
+            <h2 class="text-sm font-bold text-slate-900 mb-3">Mock Test Score % vs Accuracy % Trend</h2>
             <div class="h-56"><canvas id="chart-mock-trend"></canvas></div>
           </div>
         ` : ''}
@@ -2519,18 +2732,18 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-bold text-slate-900">Admin-Scheduled Mock Tests & Score Ledger (${course.name})</h2>
+              <h2 class="text-sm font-bold text-slate-900">Admin-Scheduled Mock Tests & Score Ledger</h2>
               <p class="text-xs text-slate-500">Take the exam on your external test portal, then click <strong>Enter Exam Marks</strong> to log results.</p>
             </div>
-            <button onclick="switchTab('admin')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-              Admin: Schedule Mock Test
+            <button onclick="switchTab('admin')" class="admin-only px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
+              + Schedule Mock Test (Admin)
             </button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
                 <tr>
-                  <th class="px-4 py-3">Mock Test Name & Date</th>
+                  <th class="px-4 py-3">Course & Test Name</th>
                   <th class="px-4 py-3">Scope</th>
                   <th class="px-4 py-3">Marks / Full</th>
                   <th class="px-4 py-3">Total / Attempted</th>
@@ -2542,11 +2755,15 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${courseMocks.length ? courseMocks.map(m => {
-                  const r = m.result;
+                  const r = appState.mockMarks?.[m.id];
+                  const crs = getCourseById(m.courseId);
                   return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="px-4 py-3.5">
-                        <p class="font-bold text-slate-900">${m.name}</p>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-1.5 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">${crs.code}</span>
+                          <p class="font-bold text-slate-900">${m.name}</p>
+                        </div>
                         <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                           <span>📅 ${m.scheduledDate}</span>
                           ${m.portalUrl ? `<a href="${m.portalUrl}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Open Test Portal ↗</a>` : ''}
@@ -2576,7 +2793,7 @@
                     </tr>
                   `;
                 }).join('') : `
-                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No mock tests scheduled for ${course.name} yet. Only Admin can schedule mock tests.</td></tr>
+                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No mock tests scheduled for your enrolled courses yet. Only Admin can schedule mock tests.</td></tr>
                 `}
               </tbody>
             </table>
@@ -2590,8 +2807,8 @@
           data: {
             labels: completedMocks.map(m => m.name.slice(0, 18)),
             datasets: [
-              { label: 'Score %', data: completedMocks.map(m => m.result.scorePct), borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3 },
-              { label: 'Accuracy %', data: completedMocks.map(m => m.result.accuracyPct), borderColor: '#10B981', backgroundColor: 'transparent', borderDash: [5, 5], tension: 0.3 }
+              { label: 'Score %', data: completedMocks.map(m => appState.mockMarks[m.id].scorePct), borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3 },
+              { label: 'Accuracy %', data: completedMocks.map(m => appState.mockMarks[m.id].accuracyPct), borderColor: '#10B981', backgroundColor: 'transparent', borderDash: [5, 5], tension: 0.3 }
             ]
           },
           options: {
@@ -2606,7 +2823,7 @@
     window.openMockResultModal = (mockId) => {
       const m = appState.mockTests.find(x => x.id === mockId);
       if (!m) return;
-      const r = m.result || { totalQn: 100, attemptedQn: 85, fullMarks: 100, marksObtained: 72, accuracyPct: 88 };
+      const r = appState.mockMarks?.[m.id] || { totalQn: 100, attemptedQn: 85, fullMarks: 100, marksObtained: 72, accuracyPct: 88 };
 
       openCustomModal(`
         <div class="flex items-center justify-between mb-3">
@@ -2692,7 +2909,7 @@
       }
     };
 
-    window.saveMockTestResult = (e, mockId) => {
+    window.saveMockTestResult = async (e, mockId) => {
       e.preventDefault();
       const m = appState.mockTests.find(x => x.id === mockId);
       if (!m) return;
@@ -2711,8 +2928,9 @@
       const incorrectQn = Math.max(0, attemptedQn - correctQn);
       const scorePct = Math.round((marksObtained / fullMarks) * 1000) / 10;
 
-      m.status = 'Completed';
-      m.result = {
+      const entry = {
+        mockId: m.id,
+        courseId: m.courseId,
         totalQn,
         attemptedQn,
         skippedQn,
@@ -2725,23 +2943,23 @@
         submittedAt: TODAY
       };
 
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      appState.mockMarks[m.id] = entry;
+      await saveMockMarkItemToRTDB(entry);
       closeCustomModal();
       showToast(`Saved marks for "${m.name}": ${skippedQn} skipped, ${incorrectQn} incorrect calculated.`, "success");
       renderCurrentTab();
     };
 
     // =========================================================================
-    // 9. MODULE 4: AI ADAPTIVE STUDY PLANNER (NO AI MOCK TEST CREATION)
+    // 12. MODULE 5: AI ADAPTIVE STUDY PLANNER (SUBMITS TO ADMIN REVIEW QUEUE)
     // =========================================================================
-    function generateDeterministicSchedule(horizon, dailyHours) {
-      const courseSubjects = getActiveSubjects();
+    function generateDeterministicSchedule(course, horizon, dailyHours) {
+      const courseSubjects = toArray(course.subjects);
       if (!courseSubjects.length) {
-        return [{ day: "Day 1", time: "09:00 - 11:00", subject: getActiveCourse().name, topic: "Core Curriculum Review (Add subjects in Admin)", type: "Deep Study" }];
+        return [{ day: "Day 1", time: "09:00 - 11:00", subject: course.name, topic: "Core Curriculum Review & Concept Notes", type: "Study" }];
       }
       const sortedSubs = [...courseSubjects].sort((a, b) => computeSubjectAutoProgress(a).pct - computeSubjectAutoProgress(b).pct);
-      const missed = getCourseTasks().filter(t => !t.completed && t.scheduledDate < TODAY);
+      const missed = getCourseTasks().filter(t => t.courseId === course.id && !t.completed && t.scheduledDate < TODAY);
       const blocks = [];
       const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 5 : 7;
 
@@ -2749,13 +2967,13 @@
         const sub1 = sortedSubs[(d - 1) % sortedSubs.length];
         const sub2 = sortedSubs[d % sortedSubs.length];
         const p1 = computeSubjectAutoProgress(sub1);
-        const nextTopic1 = (sub1.topics || []).find(t => !t.completed)?.name || `Core Syllabus (${p1.pct}% auto-done)`;
+        const nextTopic1 = toArray(sub1.topics).find(t => !t.completed)?.name || `Core Syllabus (${p1.pct}% auto-done)`;
         blocks.push({
           day: `Day ${d}`,
           time: "09:00 - 11:00",
           subject: sub1.name,
           topic: d === 1 && missed.length ? `Catch-up: ${missed[0].title}` : nextTopic1,
-          type: "Deep Study"
+          type: "Study"
         });
         if (dailyHours >= 4) {
           blocks.push({
@@ -2775,12 +2993,12 @@
       renderPlanner();
       lucide.createIcons();
 
-      const course = getActiveCourse();
-      const courseSubjects = getActiveSubjects();
+      const targetCourseId = document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id;
+      const course = getCourseById(targetCourseId);
+      const courseSubjects = toArray(course.subjects);
       const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
-      const dailyHours = Number(document.getElementById('planner-hours')?.value || course.dailyGoalHours || plannerDailyHours);
+      const dailyHours = Number(document.getElementById('planner-hours')?.value || course.dailyGoalHours || 5);
       plannerHorizon = horizon;
-      plannerDailyHours = dailyHours;
 
       let blocks = null;
       try {
@@ -2788,8 +3006,7 @@
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
         const prompt = `Create a ${horizon} academic study schedule for course "${course.name}" (${course.code}) with ${dailyHours} hours/day available and ${course.focusTargetPct || 90}% focus target.
 Subjects with auto-calculated syllabus progress: ${JSON.stringify(courseSubjects.map(s => ({ name: s.name, autoSyllabusPct: computeSubjectAutoProgress(s).pct, difficulty: s.difficulty, targetWeeklyHours: s.targetWeeklyHours, examTitle: s.examTitle, examDate: s.examDate })))}.
-Missed tasks: ${JSON.stringify(getCourseTasks().filter(t => !t.completed && t.scheduledDate < TODAY).map(t => t.title))}.
-Important: Do NOT invent mock test names (only Admin schedules mock tests). Focus on Deep Study, Practice, and Revision blocks.`;
+Important: Do NOT invent mock test names (only Admin schedules mock tests). Focus on Study and Revision blocks.`;
 
         const payload = {
           contents: [{ parts: [{ text: prompt }] }],
@@ -2827,12 +3044,14 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       }
 
       if (!blocks || !Array.isArray(blocks) || blocks.length === 0) {
-        blocks = generateDeterministicSchedule(horizon, dailyHours);
+        blocks = generateDeterministicSchedule(course, horizon, dailyHours);
       }
 
       const newPlan = {
         id: uid(),
         courseId: course.id,
+        studentUid: currentUser ? currentUser.uid : 'guest',
+        studentName: appState.profile.name || 'Student',
         title: `${course.code} — AI ${horizon} Plan (${dailyHours}h/day)`,
         horizon,
         createdAt: new Date().toISOString(),
@@ -2842,14 +3061,18 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         timeoutSeconds: course.adminTimeoutSeconds || appState.settings.adminTimeoutSeconds || 45,
         blocks,
         auditLog: [
-          { time: new Date().toLocaleTimeString(), event: `Generated ${horizon} adaptive schedule for ${course.name} and submitted for Admin Review.` }
+          { time: new Date().toLocaleTimeString(), event: `Generated ${horizon} adaptive schedule for ${course.name} and submitted to Admin Review Queue.` }
         ]
       };
 
-      appState.studyPlans.unshift(newPlan);
+      appState.reviewQueue.unshift(newPlan);
       plannerGenerating = false;
-      saveState();
-      showToast("AI Study Plan generated & submitted for Admin Review!", "success");
+
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/reviewQueue/${newPlan.id}`), newPlan);
+      }
+
+      showToast("AI Study Plan submitted! Once Admin approves (or SLA triggers), tasks auto-appear in To-Do Lists.", "success");
       renderCurrentTab();
     };
 
@@ -2864,22 +3087,28 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
     }
 
     function renderPlanner() {
-      const course = getActiveCourse();
+      const enrolledCourses = getEnrolledCourses();
       const coursePlans = getCoursePlans();
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Schedule Horizon (${course.code})</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Enrolled Course</label>
+                <select id="planner-course-select" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white font-bold">
+                  ${enrolledCourses.map(c => `<option value="${c.id}">${c.name} (${c.code})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Schedule Horizon</label>
                 <select id="planner-horizon" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white">
                   ${['Daily', 'Weekly', 'Monthly'].map(h => `<option ${plannerHorizon === h ? 'selected' : ''}>${h}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours (Course Default: ${course.dailyGoalHours}h)</label>
-                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${course.dailyGoalHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours</label>
+                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${getPrimaryActiveCourse().dailyGoalHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
               </div>
             </div>
             <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
@@ -2888,17 +3117,20 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </button>
           </div>
           <p class="text-xs text-slate-500 mt-3">
-            Plans automatically factor in <strong>${course.name}</strong> subjects, syllabus completion, difficulty weights, exam dates, and missed tasks.
+            When the Administrator approves a study plan for a course, all scheduled tasks automatically populate into the To-Do Lists of students enrolled in that course.
           </p>
         </div>
 
         <div class="space-y-4">
-          ${coursePlans.map(plan => `
+          ${coursePlans.length ? coursePlans.map(plan => `
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 class="text-base font-bold text-slate-900">${plan.title}</h3>
-                  <p class="text-xs text-slate-500">Horizon: ${plan.horizon} · Created ${new Date(plan.createdAt).toLocaleString()}</p>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">${getCourseById(plan.courseId).code}</span>
+                    <h3 class="text-base font-bold text-slate-900">${plan.title}</h3>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">Horizon: ${plan.horizon} · Created ${new Date(plan.createdAt).toLocaleString()}</p>
                 </div>
                 <div class="flex items-center gap-2">
                   ${getStatusBadge(plan.status)}
@@ -2910,7 +3142,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 </div>
               ` : ''}
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                ${plan.blocks.map(b => `
+                ${toArray(plan.blocks).map(b => `
                   <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <div class="flex items-center justify-between text-[11px] font-bold text-blue-600 mb-1">
                       <span>${b.day} · ${b.time}</span>
@@ -2922,55 +3154,59 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 `).join('')}
               </div>
             </div>
-          `).join('')}
+          `).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">No study plans generated yet for your enrolled courses.</div>'}
         </div>
       `;
     }
 
     // =========================================================================
-    // 10. MODULE 5: ADMIN COURSE CURRICULUM MANAGER & AI FALLBACK PORTAL
+    // 13. MODULE 6: STRICT ADMIN-ONLY COURSE, PLAN APPROVAL & DB CONSOLE
     // =========================================================================
-    setInterval(() => {
-      let changed = false;
+    setInterval(async () => {
       const now = Date.now();
-      appState.studyPlans.forEach(plan => {
+      for (const plan of toArray(appState.reviewQueue)) {
         if (plan.status === 'Pending Review') {
           const elapsed = Math.floor((now - plan.submittedAt) / 1000);
           const remaining = plan.timeoutSeconds - elapsed;
           const el = document.getElementById(`admin-countdown-${plan.id}`);
           if (el) el.textContent = remaining > 0 ? `${remaining}s` : 'Triggering AI...';
 
-          if (remaining <= 0) {
+          if (remaining <= 0 && (isAdmin || plan.studentUid === currentUser?.uid)) {
             plan.status = 'AI Fallback Generated';
-            plan.auditLog = plan.auditLog || [];
+            plan.approvedDate = TODAY;
+            plan.auditLog = toArray(plan.auditLog);
             plan.auditLog.push({
               time: new Date().toLocaleTimeString(),
-              event: `Admin SLA timeout (${plan.timeoutSeconds}s) expired. AI Fallback automatically validated and published the schedule.`
+              event: `Admin SLA timeout (${plan.timeoutSeconds}s) expired. AI Fallback automatically published schedule to enrolled students.`
             });
-            changed = true;
-            showToast(`Admin timeout reached! "${plan.title}" published via AI Fallback.`, "info");
+            if (currentUser && db) {
+              await set(ref(db, `studyflow/reviewQueue/${plan.id}`), plan);
+              await set(ref(db, `studyflow/courseApprovedPlans/${plan.courseId}/${plan.id}`), plan);
+            }
+            appState.courseApprovedPlans[plan.courseId] = appState.courseApprovedPlans[plan.courseId] || {};
+            appState.courseApprovedPlans[plan.courseId][plan.id] = plan;
+            await syncAllApprovedPlansForStudent();
+            updateAdminBadge();
+            if (currentTab === 'admin' || currentTab === 'planner' || currentTab === 'todo') {
+              renderCurrentTab();
+            }
           }
-        }
-      });
-      if (changed) {
-        saveState();
-        updateAdminBadge();
-        if (currentTab === 'admin' || currentTab === 'planner') {
-          renderCurrentTab();
         }
       }
     }, 1000);
 
     window.adminSelectManagedCourse = (courseId) => {
+      if (!requireAdmin("manage courses")) return;
       adminManagedCourseId = courseId;
       renderAdmin();
       lucide.createIcons();
     };
 
     window.openCreateCourseModal = () => {
+      if (!requireAdmin("create a new course")) return;
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-slate-900">Create New Academic Course</h3>
+          <h3 class="text-base font-bold text-slate-900">Create New Academic Course (Admin Only)</h3>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form onsubmit="createNewCourse(event)" class="space-y-3 text-xs">
@@ -3006,8 +3242,9 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `);
     };
 
-    window.createNewCourse = (e) => {
+    window.createNewCourse = async (e) => {
       e.preventDefault();
+      if (!requireAdmin("create a new course")) return;
       const newCourse = {
         id: 'course_' + uid(),
         name: document.getElementById('nc-name').value.trim(),
@@ -3019,16 +3256,16 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       };
       appState.courses.push(newCourse);
       adminManagedCourseId = newCourse.id;
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (db) await set(ref(db, `studyflow/courses/${newCourse.id}`), newCourse);
       syncHeaderCourseDropdown();
       closeCustomModal();
-      showToast(`Course "${newCourse.name}" created with blank subjects!`, "success");
+      showToast(`Course "${newCourse.name}" published to RTDB with blank subjects!`, "success");
       renderCurrentTab();
     };
 
-    window.updateCourseParameters = (e, courseId) => {
+    window.updateCourseParameters = async (e, courseId) => {
       e.preventDefault();
+      if (!requireAdmin("edit course parameters")) return;
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
       c.name = document.getElementById('cp-name').value.trim();
@@ -3036,52 +3273,35 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       c.dailyGoalHours = Number(document.getElementById('cp-hours').value) || 5;
       c.focusTargetPct = Number(document.getElementById('cp-focus').value) || 90;
       c.adminTimeoutSeconds = Math.max(10, Number(document.getElementById('cp-sla').value) || 45);
-      if (getActiveCourse().id === c.id) {
-        appState.settings.adminTimeoutSeconds = c.adminTimeoutSeconds;
-        plannerDailyHours = c.dailyGoalHours;
-      }
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (db) await set(ref(db, `studyflow/courses/${c.id}`), c);
       syncHeaderCourseDropdown();
-      showToast(`Updated parameters for ${c.name}.`, "success");
+      showToast(`Updated parameters for ${c.name} in RTDB.`, "success");
       renderCurrentTab();
     };
 
-    window.deleteManagedCourse = (courseId) => {
+    window.deleteManagedCourse = async (courseId) => {
+      if (!requireAdmin("delete courses from RTDB")) return;
       if (appState.courses.length <= 1) return showToast("At least one course must remain.", "warning");
       appState.courses = appState.courses.filter(c => c.id !== courseId);
-      if (appState.profile.selectedCourseId === courseId) {
-        appState.profile.selectedCourseId = appState.courses[0].id;
-      }
       adminManagedCourseId = appState.courses[0].id;
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (db) await remove(ref(db, `studyflow/courses/${courseId}`));
       syncHeaderCourseDropdown();
-      showToast("Course deleted.", "info");
-      renderCurrentTab();
-    };
-
-    window.loadSampleCurriculumForAdmin = () => {
-      const samples = createSampleCoursesWithData();
-      appState.courses = samples;
-      saveGlobalAdminDataToFirebase();
-      saveState();
-      syncHeaderCourseDropdown();
-      showToast("Sample subjects & syllabus topics loaded!", "success");
+      showToast("Course deleted from RTDB.", "info");
       renderCurrentTab();
     };
 
     window.openAdminSubjectModal = (courseId, subjectId = null) => {
+      if (!requireAdmin("add or edit course subjects")) return;
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
-      const s = subjectId ? (c.subjects || []).find(x => x.id === subjectId) : null;
-      const topicsStr = s && Array.isArray(s.topics) ? s.topics.map(tp => tp.name).join(', ') : '';
+      const s = subjectId ? toArray(c.subjects).find(x => x.id === subjectId) : null;
+      const topicsStr = s && toArray(s.topics).length ? toArray(s.topics).map(tp => tp.name).join(', ') : '';
 
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
           <div>
-            <h3 class="text-base font-bold text-slate-900">${s ? 'Edit Subject' : 'Add Subject'} — ${c.code}</h3>
-            <p class="text-[11px] text-slate-500">Syllabus progress % is calculated automatically from topics, tasks & study hours.</p>
+            <h3 class="text-base font-bold text-slate-900">${s ? 'Edit Subject' : 'Add Subject'} — ${c.code} (Admin Only)</h3>
+            <p class="text-[11px] text-slate-500">Syllabus % is calculated automatically for enrolled students.</p>
           </div>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
@@ -3097,7 +3317,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </div>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Syllabus Topics (Comma-separated for Dropdowns & Auto-Progress)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Syllabus Topics (Comma-separated for Student Dropdowns)</label>
             <textarea id="as-topics" rows="2" placeholder="e.g., Unit 1: Basics, Unit 2: Z-Transform, Unit 3: DFT & FFT" class="w-full px-3 py-2 border border-slate-200 rounded-xl">${topicsStr}</textarea>
           </div>
           <div class="grid grid-cols-3 gap-3">
@@ -3134,15 +3354,16 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `);
     };
 
-    window.saveAdminCourseSubject = (e, courseId, existingSubId) => {
+    window.saveAdminCourseSubject = async (e, courseId, existingSubId) => {
       e.preventDefault();
+      if (!requireAdmin("save course subjects")) return;
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
-      c.subjects = c.subjects || [];
+      c.subjects = toArray(c.subjects);
       const colors = ['#2563EB', '#7C3AED', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899'];
 
       const existingSub = existingSubId ? c.subjects.find(x => x.id === existingSubId) : null;
-      const oldTopics = existingSub?.topics || [];
+      const oldTopics = toArray(existingSub?.topics);
       const rawTopics = document.getElementById('as-topics').value
         .split(',')
         .map(t => t.trim())
@@ -3176,25 +3397,25 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       } else {
         c.subjects.push(payload);
       }
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (db) await set(ref(db, `studyflow/courses/${c.id}`), c);
       closeCustomModal();
-      showToast(`Subject "${payload.name}" saved under ${c.code}.`, "success");
+      showToast(`Subject "${payload.name}" synced to RTDB under ${c.code}.`, "success");
       renderCurrentTab();
     };
 
-    window.deleteAdminCourseSubject = (courseId, subjectId) => {
+    window.deleteAdminCourseSubject = async (courseId, subjectId) => {
+      if (!requireAdmin("delete subjects from RTDB")) return;
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
-      c.subjects = (c.subjects || []).filter(s => s.id !== subjectId);
-      saveGlobalAdminDataToFirebase();
-      saveState();
-      showToast("Subject removed from course.", "info");
+      c.subjects = toArray(c.subjects).filter(s => s.id !== subjectId);
+      if (db) await set(ref(db, `studyflow/courses/${c.id}`), c);
+      showToast("Subject deleted from RTDB.", "info");
       renderCurrentTab();
     };
 
     window.openAdminMockTestModal = (courseId) => {
-      const c = appState.courses.find(x => x.id === courseId) || getActiveCourse();
+      if (!requireAdmin("schedule mock tests")) return;
+      const c = appState.courses.find(x => x.id === courseId) || appState.courses[0];
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
           <div>
@@ -3213,7 +3434,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
               <label class="block font-semibold text-slate-700 mb-1">Subject / Full Syllabus</label>
               <select id="amt-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 <option value="FULL">Full Syllabus Mock</option>
-                ${(c.subjects || []).map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+                ${toArray(c.subjects).map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
               </select>
             </div>
             <div>
@@ -3233,8 +3454,9 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `);
     };
 
-    window.saveAdminMockTest = (e, courseId) => {
+    window.saveAdminMockTest = async (e, courseId) => {
       e.preventDefault();
+      if (!requireAdmin("publish mock tests")) return;
       const newMock = {
         id: 'mt_' + uid(),
         courseId,
@@ -3242,27 +3464,25 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         subjectId: document.getElementById('amt-subject').value,
         scheduledDate: document.getElementById('amt-date').value,
         portalUrl: document.getElementById('amt-url').value.trim(),
-        createdBy: 'Admin',
-        status: 'Scheduled',
-        result: null
+        createdBy: 'Admin'
       };
       appState.mockTests.unshift(newMock);
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (db) await set(ref(db, `studyflow/mockTests/${newMock.id}`), newMock);
       closeCustomModal();
-      showToast(`Mock Test "${newMock.name}" scheduled by Admin.`, "success");
+      showToast(`Mock Test "${newMock.name}" published to RTDB.`, "success");
       renderCurrentTab();
     };
 
-    window.deleteAdminMockTest = (mockId) => {
+    window.deleteAdminMockTest = async (mockId) => {
+      if (!requireAdmin("delete mock tests from RTDB")) return;
       appState.mockTests = appState.mockTests.filter(m => m.id !== mockId);
-      saveGlobalAdminDataToFirebase();
-      saveState();
-      showToast("Mock test deleted.", "info");
+      if (db) await remove(ref(db, `studyflow/mockTests/${mockId}`));
+      showToast("Mock test deleted from RTDB.", "info");
       renderCurrentTab();
     };
 
     window.openBulkUploadModal = (courseId) => {
+      if (!requireAdmin("bulk upload subjects")) return;
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
       const sampleCSV = `Name,Code,Topics(semicolon-separated),Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nMicroprocessors & Interfacing,EE-315,8085 Architecture;8086 Pin Diagram;Interrupts,High,9,Mid-Sem Microprocessors,${addDays(TODAY, 16)}\nRenewable Energy Systems,EE-320,Solar PV Cells;Wind Turbines,Low,5,Finals Renewable Energy,${addDays(TODAY, 30)}`;
@@ -3271,24 +3491,14 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           <h3 class="text-base font-bold text-slate-900">Bulk Upload Subjects — ${c.name}</h3>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <p class="text-xs text-slate-500 mb-3">Upload a <strong>.csv</strong> or <strong>.json</strong> file, or paste rows below. Syllabus % is auto-calculated from topics & hours.</p>
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <input type="file" accept=".csv,.json,.txt" onchange="handleBulkFileSelect(event)" class="text-xs text-slate-600" />
-          <button type="button" onclick="fillSampleBulkTemplate()" class="text-xs font-semibold text-blue-600 hover:underline shrink-0">Load Sample CSV</button>
-        </div>
+        <p class="text-xs text-slate-500 mb-3">Upload a <strong>.csv</strong> or <strong>.json</strong> file, or paste rows below.</p>
+        <input type="file" accept=".csv,.json,.txt" onchange="handleBulkFileSelect(event)" class="text-xs text-slate-600 mb-2" />
         <textarea id="bulk-upload-text" rows="6" class="w-full px-3 py-2 font-mono text-[11px] border border-slate-200 rounded-xl">${sampleCSV}</textarea>
         <div class="flex justify-end gap-2 pt-3">
           <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Cancel</button>
           <button type="button" onclick="processBulkSubjectUpload('${c.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Import Subjects</button>
         </div>
       `);
-    };
-
-    window.fillSampleBulkTemplate = () => {
-      const ta = document.getElementById('bulk-upload-text');
-      if (ta) {
-        ta.value = `Name,Code,Topics(semicolon-separated),Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nSignals & Systems,EE-205,LTI Systems;Fourier Series;Laplace Transform,High,10,Signals Mid-Term,${addDays(TODAY, 12)}\nElectromagnetic Fields,EE-209,Electrostatics;Maxwell Equations,High,11,EMF End-Sem,${addDays(TODAY, 25)}`;
-      }
     };
 
     window.handleBulkFileSelect = (e) => {
@@ -3302,7 +3512,8 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       reader.readAsText(file);
     };
 
-    window.processBulkSubjectUpload = (courseId) => {
+    window.processBulkSubjectUpload = async (courseId) => {
+      if (!requireAdmin("import subjects")) return;
       const c = appState.courses.find(x => x.id === courseId);
       const raw = document.getElementById('bulk-upload-text')?.value.trim();
       if (!c || !raw) return showToast("Please provide CSV or JSON content.", "warning");
@@ -3325,7 +3536,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
               targetWeeklyHours: Number(item.targetWeeklyHours || item.TargetWeeklyHours || 8),
               examTitle: String(item.examTitle || item.ExamTitle || '').trim(),
               examDate: String(item.examDate || item.ExamDate || addDays(TODAY, 21)).trim(),
-              color: colors[(c.subjects.length + idx) % colors.length],
+              color: colors[(toArray(c.subjects).length + idx) % colors.length],
               notes: '',
               driveLinks: []
             };
@@ -3347,7 +3558,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
               targetWeeklyHours: Number(parts[4]) || 8,
               examTitle: parts[5] || '',
               examDate: parts[6] || addDays(TODAY, 21),
-              color: colors[(c.subjects.length + imported.length) % colors.length],
+              color: colors[(toArray(c.subjects).length + imported.length) % colors.length],
               notes: '',
               driveLinks: []
             });
@@ -3357,29 +3568,43 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         return showToast("Invalid CSV/JSON format: " + err.message, "error");
       }
 
-      if (imported.length === 0) {
-        return showToast("No valid subject rows parsed.", "warning");
-      }
-
-      c.subjects = [...(c.subjects || []), ...imported];
-      saveGlobalAdminDataToFirebase();
-      saveState();
+      if (imported.length === 0) return showToast("No valid subject rows parsed.", "warning");
+      c.subjects = [...toArray(c.subjects), ...imported];
+      if (db) await set(ref(db, `studyflow/courses/${c.id}`), c);
       closeCustomModal();
-      showToast(`Imported ${imported.length} subject(s) into ${c.name}!`, "success");
+      showToast(`Imported ${imported.length} subject(s) into ${c.name} in RTDB!`, "success");
       renderCurrentTab();
     };
 
-    window.adminApprovePlan = (planId) => {
-      const plan = appState.studyPlans.find(p => p.id === planId);
+    // ADMIN APPROVES PLAN -> PUBLISHES TO COURSE & PUSHES TASKS TO ALL ENROLLED STUDENTS' TO-DO LISTS
+    window.adminApprovePlan = async (planId) => {
+      if (!requireAdmin("approve study plans")) return;
+      const plan = appState.reviewQueue.find(p => p.id === planId);
       if (!plan) return;
+
       plan.status = 'Admin Approved';
-      plan.auditLog.push({ time: new Date().toLocaleTimeString(), event: 'Plan approved and published by Administrator.' });
-      saveState();
-      showToast("Study plan approved and published.", "success");
+      plan.approvedDate = TODAY;
+      plan.auditLog = toArray(plan.auditLog);
+      plan.auditLog.push({
+        time: new Date().toLocaleTimeString(),
+        event: `Approved by Administrator (${ADMIN_UID}) and pushed to To-Do Lists of all students enrolled in ${getCourseById(plan.courseId).code}.`
+      });
+
+      if (db) {
+        await set(ref(db, `studyflow/reviewQueue/${plan.id}`), plan);
+        await fanOutApprovedPlanToEnrolledStudents(plan);
+      }
+
+      appState.courseApprovedPlans[plan.courseId] = appState.courseApprovedPlans[plan.courseId] || {};
+      appState.courseApprovedPlans[plan.courseId][plan.id] = plan;
+      await syncAllApprovedPlansForStudent();
+
+      showToast(`Plan approved! Tasks automatically pushed to To-Do Lists of all ${getCourseById(plan.courseId).code} students.`, "success");
       renderCurrentTab();
     };
 
     window.openRejectPlanModal = (planId) => {
+      if (!requireAdmin("reject study plans")) return;
       openCustomModal(`
         <h3 class="text-base font-bold text-slate-900 mb-3">Reject Study Plan</h3>
         <form onsubmit="adminRejectPlan(event, '${planId}')" class="space-y-3 text-xs">
@@ -3395,59 +3620,61 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `);
     };
 
-    window.adminRejectPlan = (e, planId) => {
+    window.adminRejectPlan = async (e, planId) => {
       e.preventDefault();
-      const plan = appState.studyPlans.find(p => p.id === planId);
+      if (!requireAdmin("reject study plans")) return;
+      const plan = appState.reviewQueue.find(p => p.id === planId);
       if (!plan) return;
       const fb = document.getElementById('reject-feedback').value.trim();
       plan.status = 'Admin Rejected';
       plan.adminFeedback = fb;
+      plan.auditLog = toArray(plan.auditLog);
       plan.auditLog.push({ time: new Date().toLocaleTimeString(), event: `Plan rejected by Administrator: "${fb}"` });
-      saveState();
+
+      if (db) await set(ref(db, `studyflow/reviewQueue/${plan.id}`), plan);
       closeCustomModal();
-      showToast("Plan returned to student for correction.", "warning");
+      showToast("Plan rejected and feedback saved to RTDB.", "warning");
       renderCurrentTab();
     };
 
-    window.updateAdminTimeout = (val) => {
-      const sec = Math.max(10, Number(val) || 45);
-      appState.settings.adminTimeoutSeconds = sec;
-      const c = getActiveCourse();
-      c.adminTimeoutSeconds = sec;
-      saveGlobalAdminDataToFirebase();
-      saveState();
-      showToast(`Admin fallback timeout set to ${sec} seconds.`, "info");
+    window.adminDeleteReviewItem = async (planId) => {
+      if (!requireAdmin("delete review queue records from RTDB")) return;
+      appState.reviewQueue = appState.reviewQueue.filter(p => p.id !== planId);
+      if (db) await remove(ref(db, `studyflow/reviewQueue/${planId}`));
+      showToast("Review item deleted from RTDB.", "info");
+      renderCurrentTab();
     };
 
     function renderAdmin() {
-      const managedCourse = appState.courses.find(c => c.id === adminManagedCourseId) || getActiveCourse();
+      if (!isAdmin) return;
+      const managedCourse = appState.courses.find(c => c.id === adminManagedCourseId) || appState.courses[0];
       adminManagedCourseId = managedCourse.id;
-      const managedMocks = (appState.mockTests || []).filter(m => m.courseId === managedCourse.id);
-
-      const courseTasks = getCourseTasks();
-      const courseSessions = getCourseSessions();
-      const totalTasks = courseTasks.length;
-      const compRate = totalTasks ? Math.round((courseTasks.filter(t => t.completed).length / totalTasks) * 100) : 0;
-      const missedCount = courseTasks.filter(t => !t.completed && t.scheduledDate < TODAY).length;
-      const avgFocus = courseSessions.length
-        ? Math.round(courseSessions.reduce((a, b) => a + b.focusPct, 0) / courseSessions.length)
-        : 100;
+      const managedMocks = toArray(appState.mockTests).filter(m => m.courseId === managedCourse.id);
+      const studentList = Object.entries(appState.allStudentsMap || {});
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
+        <div class="bg-navy-900 text-white p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+            <div>
+              <p class="text-xs font-bold">Authenticated Administrator Console (UID: ${ADMIN_UID})</p>
+              <p class="text-[11px] text-slate-300">Exclusive write & delete privileges enforced by Firebase Realtime Database Security Rules.</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">Admin Verified</span>
+        </div>
+
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="folder-kanban" class="w-4 h-4 text-blue-600"></i>
-                Admin Course-Wise Subject & Parameter Upload
+                Course & Subject Master Upload (Admin Only)
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">Add subjects & syllabus topics (auto-progress), configure course goals, and schedule mock tests.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Create courses (blank subjects by default), add subjects & syllabus topics, and configure goals.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="loadSampleCurriculumForAdmin()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl">
-                Load Sample Data
-              </button>
               <select onchange="adminSelectManagedCourse(this.value)" class="px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-slate-50 text-navy-900">
                 ${appState.courses.map(c => `<option value="${c.id}" ${c.id === managedCourse.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
               </select>
@@ -3485,7 +3712,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
 
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Subjects in ${managedCourse.name} (${(managedCourse.subjects || []).length})
+              Subjects in ${managedCourse.name} (${toArray(managedCourse.subjects).length})
             </h3>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="openBulkUploadModal('${managedCourse.id}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl flex items-center gap-1.5">
@@ -3506,37 +3733,32 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 <tr>
                   <th class="px-4 py-2.5">Code</th>
                   <th class="px-4 py-2.5">Subject Name & Topics</th>
-                  <th class="px-4 py-2.5">Auto Syllabus %</th>
                   <th class="px-4 py-2.5">Difficulty</th>
                   <th class="px-4 py-2.5">Weekly Target</th>
                   <th class="px-4 py-2.5">Upcoming Exam</th>
-                  <th class="px-4 py-2.5 text-right">Actions</th>
+                  <th class="px-4 py-2.5 text-right">Admin Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${(managedCourse.subjects || []).length ? managedCourse.subjects.map(s => {
-                  const auto = computeSubjectAutoProgress(s);
-                  return `
-                    <tr class="hover:bg-slate-50/70">
-                      <td class="px-4 py-3 font-mono font-bold text-slate-700">${s.code}</td>
-                      <td class="px-4 py-3">
-                        <p class="font-bold text-slate-900">${s.name}</p>
-                        <p class="text-[11px] text-slate-500">${(s.topics || []).length} topics configured</p>
-                      </td>
-                      <td class="px-4 py-3 font-semibold text-blue-600">${auto.pct}% <span class="block text-[10px] font-normal text-slate-400">${auto.breakdown}</span></td>
-                      <td class="px-4 py-3">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.difficulty === 'High' ? 'bg-red-50 text-red-700' : s.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${s.difficulty}</span>
-                      </td>
-                      <td class="px-4 py-3 text-slate-600">${s.targetWeeklyHours || 8} hrs/wk</td>
-                      <td class="px-4 py-3 text-slate-600">${s.examTitle ? `${s.examTitle} (${s.examDate})` : (s.examDate || 'TBD')}</td>
-                      <td class="px-4 py-3 text-right space-x-1">
-                        <button onclick="openAdminSubjectModal('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                        <button onclick="deleteAdminCourseSubject('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-red-600 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('') : `
-                  <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Subjects are currently blank for ${managedCourse.name}. Click <strong>+ Add Subject</strong> or <strong>Bulk Upload CSV</strong> above.</td></tr>
+                ${toArray(managedCourse.subjects).length ? toArray(managedCourse.subjects).map(s => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-3 font-mono font-bold text-slate-700">${s.code}</td>
+                    <td class="px-4 py-3">
+                      <p class="font-bold text-slate-900">${s.name}</p>
+                      <p class="text-[11px] text-slate-500">${toArray(s.topics).length} topics configured</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.difficulty === 'High' ? 'bg-red-50 text-red-700' : s.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${s.difficulty}</span>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">${s.targetWeeklyHours || 8} hrs/wk</td>
+                    <td class="px-4 py-3 text-slate-600">${s.examTitle ? `${s.examTitle} (${s.examDate})` : (s.examDate || 'TBD')}</td>
+                    <td class="px-4 py-3 text-right space-x-1">
+                      <button onclick="openAdminSubjectModal('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button onclick="deleteAdminCourseSubject('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-red-600 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Subjects are blank for ${managedCourse.name}. Click <strong>+ Add Subject</strong> or <strong>Bulk Upload CSV</strong>.</td></tr>
                 `}
               </tbody>
             </table>
@@ -3550,7 +3772,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-600"></i>
                 Admin Mock Test Entry (${managedCourse.code})
               </h2>
-              <p class="text-xs text-slate-500">Only Admin can enter Mock Test names & dates. Students take the exam on the external portal and submit their marks afterwards.</p>
+              <p class="text-xs text-slate-500">Only Admin enters Mock Test names & dates. Enrolled students log marks after finishing on external portals.</p>
             </div>
             <button onclick="openAdminMockTestModal('${managedCourse.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Schedule Mock Test
@@ -3563,8 +3785,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                   <th class="px-4 py-2.5">Mock Test Name</th>
                   <th class="px-4 py-2.5">Subject / Scope</th>
                   <th class="px-4 py-2.5">Scheduled Date</th>
-                  <th class="px-4 py-2.5">Student Result</th>
-                  <th class="px-4 py-2.5 text-right">Action</th>
+                  <th class="px-4 py-2.5 text-right">Admin Delete</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -3573,56 +3794,23 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                     <td class="px-4 py-3 font-bold text-slate-900">${m.name}</td>
                     <td class="px-4 py-3 text-slate-600">${getSubject(m.subjectId).name}</td>
                     <td class="px-4 py-3 text-slate-600">${m.scheduledDate}</td>
-                    <td class="px-4 py-3">
-                      ${m.result
-                        ? `<span class="font-bold text-emerald-700">${m.result.marksObtained}/${m.result.fullMarks} (${m.result.accuracyPct}% Acc · ${m.result.skippedQn} Skip · ${m.result.incorrectQn} Wrong)</span>`
-                        : `<span class="text-slate-400">Awaiting student marks</span>`}
-                    </td>
                     <td class="px-4 py-3 text-right">
                       <button onclick="deleteAdminMockTest('${m.id}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                     </td>
                   </tr>
                 `).join('') : `
-                  <tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">No mock tests scheduled for ${managedCourse.name}.</td></tr>
+                  <tr><td colspan="4" class="px-4 py-5 text-center text-slate-400">No mock tests scheduled for ${managedCourse.name}.</td></tr>
                 `}
               </tbody>
             </table>
           </div>
         </div>
 
-        <div class="bg-navy-900 text-white p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> Admin-First AI Fallback Control (${getActiveCourse().code})</h2>
-            <p class="text-xs text-slate-300 mt-1">If an administrator does not respond within the timeout window, AI automatically validates and publishes the student's schedule.</p>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <label class="text-slate-300 font-medium">Fallback Timeout (sec):</label>
-            <input type="number" min="10" max="86400" value="${getActiveCourse().adminTimeoutSeconds || appState.settings.adminTimeoutSeconds}" onchange="updateAdminTimeout(this.value)" class="w-24 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div class="bg-white p-4 rounded-2xl border border-slate-200">
-            <p class="text-xs text-slate-500">Student & Active Course</p>
-            <p class="text-sm font-bold text-slate-900 mt-1 truncate">${appState.profile.name} · ${getActiveCourse().code}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-slate-200">
-            <p class="text-xs text-slate-500">To-Do Completion Rate</p>
-            <p class="text-base font-bold text-emerald-600 mt-1">${compRate}%</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-slate-200">
-            <p class="text-xs text-slate-500">Missed Tasks</p>
-            <p class="text-base font-bold text-red-600 mt-1">${missedCount}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-slate-200">
-            <p class="text-xs text-slate-500">Avg Focus vs Target</p>
-            <p class="text-base font-bold text-blue-600 mt-1">${avgFocus}% / ${getActiveCourse().focusTargetPct || 90}%</p>
-          </div>
-        </div>
-
         <div class="space-y-4">
-          <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue & Audit Log</h3>
-          ${appState.studyPlans.length ? appState.studyPlans.map(plan => {
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue (Approving pushes tasks to ALL students enrolled in that course)</h3>
+          </div>
+          ${toArray(appState.reviewQueue).length ? toArray(appState.reviewQueue).map(plan => {
             const elapsed = Math.floor((Date.now() - plan.submittedAt) / 1000);
             const remaining = Math.max(0, plan.timeoutSeconds - elapsed);
             return `
@@ -3630,46 +3818,81 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div class="flex items-center gap-2.5">
+                      <span class="px-2 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">${getCourseById(plan.courseId).code}</span>
                       <h4 class="text-sm font-bold text-slate-900">${plan.title}</h4>
                       ${getStatusBadge(plan.status)}
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Submitted by ${appState.profile.name} · ${plan.blocks.length} study blocks</p>
+                    <p class="text-xs text-slate-500 mt-1">Submitted by ${plan.studentName || 'Student'} · ${toArray(plan.blocks).length} study blocks</p>
                   </div>
-                  ${plan.status === 'Pending Review' ? `
-                    <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2">
+                    ${plan.status === 'Pending Review' ? `
                       <span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                         AI Fallback in: <span id="admin-countdown-${plan.id}">${remaining}s</span>
                       </span>
-                      <button onclick="adminApprovePlan('${plan.id}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">Approve</button>
+                      <button onclick="adminApprovePlan('${plan.id}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">Approve & Push to Students</button>
                       <button onclick="openRejectPlanModal('${plan.id}')" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl">Reject</button>
-                    </div>
-                  ` : ''}
+                    ` : ''}
+                    <button onclick="adminDeleteReviewItem('${plan.id}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg" title="Delete from RTDB"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
                 </div>
                 <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1">
                   <p class="text-[11px] font-bold text-slate-600 uppercase">Audit Trail</p>
-                  ${(plan.auditLog || []).map(log => `<p class="text-xs text-slate-600"><span class="font-mono text-slate-400">[${log.time}]</span> ${log.event}</p>`).join('')}
+                  ${toArray(plan.auditLog).map(log => `<p class="text-xs text-slate-600"><span class="font-mono text-slate-400">[${log.time}]</span> ${log.event}</p>`).join('')}
                 </div>
               </div>
             `;
           }).join('') : '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-xs text-slate-400 text-center">No student plans currently in the review queue.</div>'}
         </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Enrolled Students Live Monitor (${studentList.length})</h3>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="px-4 py-2.5">Student</th>
+                  <th class="px-4 py-2.5">Enrolled Courses</th>
+                  <th class="px-4 py-2.5">Tasks Done / Total</th>
+                  <th class="px-4 py-2.5">Sessions Logged</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${studentList.length ? studentList.map(([suid, sdata]) => {
+                  const prof = sdata?.profile || {};
+                  const stTasks = toArray(sdata?.tasks);
+                  const stSess = toArray(sdata?.sessions);
+                  const enrCodes = toArray(prof.enrolledCourses).map(cid => getCourseById(cid).code).join(', ') || 'None';
+                  return `
+                    <tr>
+                      <td class="px-4 py-2.5 font-bold text-slate-900">${prof.name || suid.slice(0, 8)} <span class="block text-[10px] font-normal text-slate-400">${prof.email || suid}</span></td>
+                      <td class="px-4 py-2.5 text-indigo-700 font-semibold">${enrCodes}</td>
+                      <td class="px-4 py-2.5">${stTasks.filter(t => t.completed).length} / ${stTasks.length}</td>
+                      <td class="px-4 py-2.5">${stSess.length} sessions</td>
+                    </tr>
+                  `;
+                }).join('') : '<tr><td colspan="4" class="px-4 py-4 text-center text-slate-400">No student records synced yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
       `;
     }
 
     // =========================================================================
-    // 11. MODULE 6: AUTOMATIC SYLLABUS PROGRESS, TOPIC CHECKLIST, NOTES & LINKS
+    // 14. MODULE 7: AUTOMATIC SYLLABUS PROGRESS, NOTES & SETTINGS
     // =========================================================================
     function renderSubjects() {
-      const course = getActiveCourse();
-      const courseSubjects = getActiveSubjects();
+      const courseSubjects = getScopedSubjects();
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">${course.name} (${course.code}) — Automatic Syllabus Tracker & Notes</h2>
-            <p class="text-xs text-slate-500">Syllabus % updates automatically as you tick off topics, complete study tasks, and log focus sessions.</p>
+            <h2 class="text-base font-bold text-slate-900">Automatic Syllabus Tracker & Distraction Settings</h2>
+            <p class="text-xs text-slate-500">Syllabus % updates automatically as you complete tasks, tick syllabus topics, and log study hours.</p>
           </div>
-          <button onclick="openAdminSubjectModal('${course.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl">+ Add Course Subject</button>
+          <button onclick="openEnrollCoursesModal()" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl">
+            Manage Enrolled Courses
+          </button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3681,7 +3904,8 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                   <div class="flex items-center gap-3">
                     <div class="w-3 h-10 rounded-full" style="background:${sub.color}"></div>
                     <div>
-                      <h3 class="text-sm font-bold text-slate-900">${sub.name}</h3>
+                      <span class="px-1.5 py-0.5 rounded bg-navy-900 text-white text-[10px] font-bold">${sub.courseCode}</span>
+                      <h3 class="text-sm font-bold text-slate-900 mt-1">${sub.name}</h3>
                       <p class="text-xs text-slate-500">${sub.code} · Difficulty: ${sub.difficulty} · Exam: ${sub.examDate || 'TBD'}</p>
                     </div>
                   </div>
@@ -3699,38 +3923,19 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                 </div>
 
                 <div>
-                  <p class="text-xs font-semibold text-slate-700 mb-1.5">Syllabus Topics (Tick as completed)</p>
+                  <p class="text-xs font-semibold text-slate-700 mb-1.5">Syllabus Topics</p>
                   <div class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
-                    ${(sub.topics || []).length ? sub.topics.map(tp => `
-                      <label class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs">
-                        <input type="checkbox" ${tp.completed ? 'checked' : ''} onchange="toggleSubjectTopicComplete('${sub.id}', '${tp.id}')" class="rounded text-blue-600" />
-                        <span class="${tp.completed ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${tp.name}</span>
-                      </label>
+                    ${toArray(sub.topics).length ? toArray(sub.topics).map(tp => `
+                      <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 text-xs">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                        <span class="text-slate-700 font-medium">${tp.name}</span>
+                      </div>
                     `).join('') : '<p class="text-[11px] text-slate-400">No topics listed yet. Progress tracks automatically from tasks & study hours.</p>'}
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-slate-700 mb-1">Study Notes</label>
-                  <textarea rows="2" onchange="updateSubjectNotes('${sub.id}', this.value)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">${sub.notes || ''}</textarea>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-semibold text-slate-700">Google Drive Links</span>
-                    <button onclick="openAddDriveLinkModal('${sub.id}')" class="text-xs text-blue-600 font-semibold hover:underline">+ Attach Link</button>
-                  </div>
-                  <div class="space-y-1.5">
-                    ${(sub.driveLinks || []).length ? sub.driveLinks.map(l => `
-                      <a href="${l.url}" target="_blank" rel="noopener" class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs text-blue-700 font-medium transition">
-                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${l.title}
-                      </a>
-                    `).join('') : '<p class="text-xs text-slate-400">No Drive links attached.</p>'}
                   </div>
                 </div>
               </div>
             `;
-          }).join('') : '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">Subjects are blank for this course. Add subjects in the Admin Course Manager.</div>'}
+          }).join('') : '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">No subjects uploaded yet for your enrolled courses.</div>'}
         </div>
 
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
@@ -3743,71 +3948,21 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `;
     }
 
-    window.toggleSubjectTopicComplete = (subId, topicId) => {
-      const sub = getActiveSubjects().find(s => s.id === subId);
-      if (!sub || !Array.isArray(sub.topics)) return;
-      const tp = sub.topics.find(t => t.id === topicId);
-      if (tp) {
-        tp.completed = !tp.completed;
-        saveGlobalAdminDataToFirebase();
-        saveState();
-        renderSubjects();
-        lucide.createIcons();
-      }
-    };
-    window.updateSubjectNotes = (id, val) => {
-      const sub = getActiveSubjects().find(s => s.id === id);
-      if (sub) {
-        sub.notes = val;
-        saveGlobalAdminDataToFirebase();
-        saveState();
-        showToast("Subject notes saved.", "success");
-      }
-    };
-    window.saveWarningMessage = () => {
+    window.saveWarningMessage = async () => {
       appState.settings.warningMessage = document.getElementById('setting-warn-msg').value.trim();
-      saveState();
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/settings/warningMessage`), appState.settings.warningMessage);
+      }
       showToast("Warning message updated.", "success");
     };
 
-    window.openAddDriveLinkModal = (subId) => {
-      openCustomModal(`
-        <h3 class="text-base font-bold text-slate-900 mb-3">Attach Google Drive Link</h3>
-        <form onsubmit="saveDriveLink(event, '${subId}')" class="space-y-3 text-xs">
-          <input type="text" id="dl-title" required placeholder="Document Title" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          <input type="url" id="dl-url" required placeholder="https://drive.google.com/..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200">Cancel</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Attach</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.saveDriveLink = (e, subId) => {
-      e.preventDefault();
-      const sub = getActiveSubjects().find(s => s.id === subId);
-      if (sub) {
-        sub.driveLinks = sub.driveLinks || [];
-        sub.driveLinks.push({
-          title: document.getElementById('dl-title').value.trim(),
-          url: document.getElementById('dl-url').value.trim()
-        });
-        saveGlobalAdminDataToFirebase();
-        saveState();
-        closeCustomModal();
-        showToast("Drive link attached.", "success");
-        renderCurrentTab();
-      }
-    };
-
     // =========================================================================
-    // 12. BOOTSTRAP
+    // 15. BOOTSTRAP
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', async () => {
+    window.addEventListener('DOMContentLoaded', () => {
+      applyRoleAccess(null);
       syncHeaderCourseDropdown();
       switchTab('dashboard');
-      await loadGlobalAdminDataFromFirebase();
     });
   </script>
 </body>
