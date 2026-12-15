@@ -8,27 +8,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] },
-          colors: {
-            navy: { 900: '#0F172A', 800: '#1E293B', 700: '#1E3A8A' },
-            brand: { 600: '#2563EB', 500: '#3B82F6', 50: '#EFF6FF' }
-          }
-        }
-      }
-    };
-  </script>
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    /* =========================================================================
+       PRODUCTION SELF-CONTAINED CORPORATE SAAS CSS (ZERO PLAY CDN WARNINGS)
+       ========================================================================= */
+    *, *::before, *::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #E2E8F0; }
+    html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #F8FAFC; color: #0F172A; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    h1, h2, h3, h4, p { margin: 0; }
+    button, input, select, textarea { font-family: inherit; font-size: 100%; color: inherit; margin: 0; padding: 0; }
+    button { background: transparent; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    ::selection { background-color: #DBEAFE; color: #1E3A8A; }
+
+    /* Custom Scrollbar & Animations */
     .sidebar-transition { transition: transform 0.25s ease, width 0.25s ease; }
     .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
@@ -38,6 +36,379 @@
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .pulse-dot { animation: pulseDot 2s infinite; }
     @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .transition { transition: all 0.15s ease-in-out; }
+    .transition-all { transition: all 0.25s ease; }
+
+    /* Display & Positioning */
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .inline { display: inline; }
+    .inline-flex { display: inline-flex; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .fixed { position: fixed; }
+    .sticky { position: sticky; }
+    .relative { position: relative; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .top-0 { top: 0; }
+    .top-4 { top: 1rem; }
+    .right-4 { right: 1rem; }
+    .left-0 { left: 0; }
+    .right-0 { right: 0; }
+    .z-20 { z-index: 20; }
+    .z-30 { z-index: 30; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-x-hidden { overflow-x: hidden; }
+    .overflow-y-auto { overflow-y: auto; }
+    .pointer-events-none { pointer-events: none; }
+    .pointer-events-auto { pointer-events: auto; }
+    .cursor-pointer { cursor: pointer; }
+    .backdrop-blur-sm { backdrop-filter: blur(4px); }
+
+    /* Flex & Grid */
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-start { align-items: flex-start; }
+    .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
+    .items-baseline { align-items: baseline; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-end { justify-content: flex-end; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .col-span-2 { grid-column: span 2 / span 2; }
+
+    /* Spacing & Sizing */
+    .gap-0\.5 { gap: 0.125rem; }
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-6 { gap: 1.5rem; }
+    .space-y-1 > * + * { margin-top: 0.25rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-3\.5 > * + * { margin-top: 0.875rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+    .space-y-6 > * + * { margin-top: 1.5rem; }
+    .space-x-1 > * + * { margin-left: 0.25rem; }
+
+    .p-1 { padding: 0.25rem; }
+    .p-1\.5 { padding: 0.375rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .p-8 { padding: 2rem; }
+    .p-10 { padding: 2.5rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pt-3 { padding-top: 0.75rem; }
+    .pt-4 { padding-top: 1rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .pr-1 { padding-right: 0.25rem; }
+    .pr-2 { padding-right: 0.5rem; }
+
+    .m-3 { margin: 0.75rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .ml-auto { margin-left: auto; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mt-3 { margin-top: 0.75rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mt-5 { margin-top: 1.25rem; }
+    .mt-6 { margin-top: 1.5rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-1\.5 { margin-bottom: 0.375rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-5 { margin-bottom: 1.25rem; }
+
+    .w-1\.5 { width: 0.375rem; }
+    .w-2 { width: 0.5rem; }
+    .w-3 { width: 0.75rem; }
+    .w-3\.5 { width: 0.875rem; }
+    .w-4 { width: 1rem; }
+    .w-5 { width: 1.25rem; }
+    .w-6 { width: 1.5rem; }
+    .w-7 { width: 1.75rem; }
+    .w-8 { width: 2rem; }
+    .w-9 { width: 2.25rem; }
+    .w-10 { width: 2.5rem; }
+    .w-12 { width: 3rem; }
+    .w-24 { width: 6rem; }
+    .w-64 { width: 16rem; }
+    .w-px { width: 1px; }
+    .w-full { width: 100%; }
+    .min-w-0 { min-width: 0; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-lg { max-width: 32rem; }
+    .max-w-5xl { max-width: 64rem; }
+    .max-w-7xl { max-width: 80rem; }
+    .max-w-\[140px\] { max-width: 140px; }
+
+    .h-1\.5 { height: 0.375rem; }
+    .h-2 { height: 0.5rem; }
+    .h-2\.5 { height: 0.625rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .h-4 { height: 1rem; }
+    .h-5 { height: 1.25rem; }
+    .h-6 { height: 1.5rem; }
+    .h-7 { height: 1.75rem; }
+    .h-8 { height: 2rem; }
+    .h-9 { height: 2.25rem; }
+    .h-10 { height: 2.5rem; }
+    .h-12 { height: 3rem; }
+    .h-16 { height: 4rem; }
+    .h-56 { height: 14rem; }
+    .h-64 { height: 16rem; }
+    .h-full { height: 100%; }
+    .h-screen { height: 100vh; }
+    .min-h-screen { min-height: 100vh; }
+    .max-h-36 { max-height: 9rem; }
+    .max-h-\[90vh\] { max-height: 90vh; }
+
+    /* Typography */
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .text-\[10px\] { font-size: 10px; line-height: 14px; }
+    .text-\[11px\] { font-size: 11px; line-height: 16px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-5xl { font-size: 3rem; line-height: 1; }
+    .font-normal { font-weight: 400; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .tracking-widest { letter-spacing: 0.1em; }
+    .leading-tight { line-height: 1.25; }
+    .leading-relaxed { line-height: 1.625; }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .line-through { text-decoration: line-through; }
+
+    /* Corporate Colors: Backgrounds, Text, Borders */
+    .bg-white { background-color: #FFFFFF; }
+    .bg-transparent { background-color: transparent; }
+    .bg-navy-900 { background-color: #0F172A; }
+    .bg-navy-700 { background-color: #1E3A8A; }
+    .bg-slate-50 { background-color: #F8FAFC; }
+    .bg-slate-50\/70 { background-color: rgba(248, 250, 252, 0.7); }
+    .bg-slate-100 { background-color: #F1F5F9; }
+    .bg-slate-700 { background-color: #334155; }
+    .bg-slate-800 { background-color: #1E293B; }
+    .bg-slate-800\/70 { background-color: rgba(30, 41, 59, 0.7); }
+    .bg-slate-900\/50 { background-color: rgba(15, 23, 42, 0.5); }
+    .bg-slate-900\/60 { background-color: rgba(15, 23, 42, 0.6); }
+    .bg-blue-50 { background-color: #EFF6FF; }
+    .bg-blue-50\/30 { background-color: rgba(239, 246, 255, 0.3); }
+    .bg-blue-100 { background-color: #DBEAFE; }
+    .bg-blue-400 { background-color: #60A5FA; }
+    .bg-blue-500 { background-color: #3B82F6; }
+    .bg-blue-600 { background-color: #2563EB; }
+    .bg-indigo-50 { background-color: #EEF2FF; }
+    .bg-indigo-50\/60 { background-color: rgba(238, 242, 255, 0.6); }
+    .bg-indigo-100 { background-color: #E0E7FF; }
+    .bg-indigo-600 { background-color: #4F46E5; }
+    .bg-emerald-50 { background-color: #ECFDF5; }
+    .bg-emerald-100 { background-color: #D1FAE5; }
+    .bg-emerald-400 { background-color: #34D399; }
+    .bg-emerald-500 { background-color: #10B981; }
+    .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
+    .bg-emerald-600 { background-color: #059669; }
+    .bg-amber-50 { background-color: #FFFBEB; }
+    .bg-amber-100 { background-color: #FEF3C7; }
+    .bg-amber-400 { background-color: #FBBF24; }
+    .bg-amber-500 { background-color: #F59E0B; }
+    .bg-amber-500\/20 { background-color: rgba(245, 158, 11, 0.2); }
+    .bg-red-50 { background-color: #FEF2F2; }
+    .bg-red-50\/20 { background-color: rgba(254, 242, 242, 0.25); }
+    .bg-red-100 { background-color: #FEE2E2; }
+    .bg-red-500 { background-color: #EF4444; }
+    .bg-red-600 { background-color: #DC2626; }
+
+    .text-white { color: #FFFFFF; }
+    .text-navy-900 { color: #0F172A; }
+    .text-slate-950 { color: #020617; }
+    .text-slate-900 { color: #0F172A; }
+    .text-slate-800 { color: #1E293B; }
+    .text-slate-700 { color: #334155; }
+    .text-slate-600 { color: #475569; }
+    .text-slate-500 { color: #64748B; }
+    .text-slate-400 { color: #94A3B8; }
+    .text-slate-300 { color: #CBD5E1; }
+    .text-slate-200 { color: #E2E8F0; }
+    .text-blue-300 { color: #93C5FD; }
+    .text-blue-400 { color: #60A5FA; }
+    .text-blue-600 { color: #2563EB; }
+    .text-blue-700 { color: #1D4ED8; }
+    .text-indigo-600 { color: #4F46E5; }
+    .text-indigo-700 { color: #4338CA; }
+    .text-indigo-950 { color: #1E1B4B; }
+    .text-emerald-300 { color: #6EE7B7; }
+    .text-emerald-600 { color: #059669; }
+    .text-emerald-700 { color: #047857; }
+    .text-emerald-800 { color: #065F46; }
+    .text-amber-300 { color: #FCD34D; }
+    .text-amber-500 { color: #F59E0B; }
+    .text-amber-600 { color: #D97706; }
+    .text-amber-800 { color: #92400E; }
+    .text-red-100 { color: #FEE2E2; }
+    .text-red-500 { color: #EF4444; }
+    .text-red-600 { color: #DC2626; }
+    .text-red-700 { color: #B91C1C; }
+
+    /* Borders, Rounded, Shadows */
+    .border { border-width: 1px; }
+    .border-t { border-top-width: 1px; }
+    .border-b { border-bottom-width: 1px; }
+    .border-r { border-right-width: 1px; }
+    .border-dashed { border-style: dashed; }
+    .border-slate-100 { border-color: #F1F5F9; }
+    .border-slate-200 { border-color: #E2E8F0; }
+    .border-slate-300 { border-color: #CBD5E1; }
+    .border-slate-700 { border-color: #334155; }
+    .border-slate-700\/60 { border-color: rgba(51, 65, 85, 0.6); }
+    .border-slate-800 { border-color: #1E293B; }
+    .border-slate-800\/80 { border-color: rgba(30, 41, 59, 0.8); }
+    .border-blue-200 { border-color: #BFDBFE; }
+    .border-indigo-100 { border-color: #E0E7FF; }
+    .border-indigo-200 { border-color: #C7D2FE; }
+    .border-emerald-200 { border-color: #A7F3D0; }
+    .border-amber-200 { border-color: #FDE68A; }
+    .border-red-200 { border-color: #FECACA; }
+    .divide-y > * + * { border-top-width: 1px; border-color: #F1F5F9; }
+
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .shadow-sm { box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05); }
+    .shadow-md { box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05); }
+    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.06); }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25); }
+    .shadow-blue-900\/30 { box-shadow: 0 4px 12px rgba(30, 58, 138, 0.3); }
+    .shadow-blue-900\/40 { box-shadow: 0 4px 12px rgba(30, 58, 138, 0.4); }
+
+    /* Interactive States & Form Controls */
+    input:not([type="checkbox"]):not([type="file"]), select, textarea { background-color: #FFFFFF; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #3B82F6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+    input[type="checkbox"] { accent-color: #2563EB; width: 1rem; height: 1rem; }
+    .hover\:bg-slate-50:hover { background-color: #F8FAFC; }
+    .hover\:bg-slate-50\/70:hover { background-color: rgba(248, 250, 252, 0.7); }
+    .hover\:bg-slate-100:hover { background-color: #F1F5F9; }
+    .hover\:bg-slate-200:hover { background-color: #E2E8F0; }
+    .hover\:bg-slate-800:hover { background-color: #1E293B; }
+    .hover\:bg-blue-50:hover { background-color: #EFF6FF; }
+    .hover\:bg-blue-500:hover { background-color: #3B82F6; }
+    .hover\:bg-blue-700:hover { background-color: #1D4ED8; }
+    .hover\:bg-indigo-100:hover { background-color: #E0E7FF; }
+    .hover\:bg-indigo-700:hover { background-color: #4338CA; }
+    .hover\:bg-emerald-700:hover { background-color: #047857; }
+    .hover\:bg-amber-400:hover { background-color: #FBBF24; }
+    .hover\:bg-red-50:hover { background-color: #FEF2F2; }
+    .hover\:bg-red-100:hover { background-color: #FEE2E2; }
+    .hover\:bg-red-500:hover { background-color: #EF4444; }
+    .hover\:bg-red-700:hover { background-color: #B91C1C; }
+    .hover\:text-white:hover { color: #FFFFFF; }
+    .hover\:text-slate-600:hover { color: #475569; }
+    .hover\:text-slate-700:hover { color: #334155; }
+    .hover\:text-blue-600:hover { color: #2563EB; }
+    .hover\:text-blue-700:hover { color: #1D4ED8; }
+    .hover\:text-indigo-700:hover { color: #4338CA; }
+    .hover\:text-red-600:hover { color: #DC2626; }
+    .hover\:border-blue-300:hover { border-color: #93C5FD; }
+    .hover\:underline:hover { text-decoration: underline; }
+    .opacity-70 { opacity: 0.7; }
+    .hover\:opacity-100:hover { opacity: 1; }
+
+    /* Mobile Drawer Transform */
+    .-translate-x-full { transform: translateX(-100%); }
+
+    /* Responsive Breakpoints */
+    @media (min-width: 640px) {
+      .sm\:block { display: block; }
+      .sm\:inline { display: inline; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:p-6 { padding: 1.5rem; }
+      .sm\:gap-3 { gap: 0.75rem; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:text-6xl { font-size: 3.75rem; line-height: 1; }
+      .sm\:max-w-\[210px\] { max-width: 210px; }
+    }
+    @media (min-width: 768px) {
+      .md\:inline { display: inline; }
+      .md\:flex-row { flex-direction: row; }
+      .md\:items-end { align-items: flex-end; }
+      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .md\:col-span-2 { grid-column: span 2 / span 2; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:hidden { display: none !important; }
+      .lg\:sticky { position: sticky; }
+      .lg\:translate-x-0 { transform: translateX(0) !important; }
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .lg\:col-span-2 { grid-column: span 2 / span 2; }
+    }
+    @media (min-width: 1280px) {
+      .xl\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
@@ -79,15 +450,15 @@
       <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
         <div id="auth-name-wrap" class="hidden">
           <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-          <input type="text" id="auth-name" placeholder="Alex Rivera" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input type="text" id="auth-name" placeholder="Alex Rivera" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-          <input type="email" id="auth-email" required placeholder="student@university.edu" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input type="email" id="auth-email" required placeholder="student@university.edu" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
         </div>
         <div id="auth-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></div>
         <button type="submit" id="auth-submit-btn" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition shadow-sm">
@@ -217,7 +588,7 @@
           <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
             <i data-lucide="book-marked" class="w-3.5 h-3.5 text-blue-600 shrink-0 hidden sm:block"></i>
             <label for="header-course-select" class="text-[11px] font-semibold text-slate-500 hidden md:inline">Course:</label>
-            <select id="header-course-select" onchange="selectStudentCourse(this.value)" class="text-xs font-bold text-navy-900 bg-transparent focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[210px] truncate">
+            <select id="header-course-select" onchange="selectStudentCourse(this.value)" class="text-xs font-bold text-navy-900 bg-transparent cursor-pointer max-w-[140px] sm:max-w-[210px] truncate">
               <!-- Populated dynamically -->
             </select>
           </div>
@@ -239,7 +610,7 @@
     </div>
   </div>
 
-  <!-- Firebase + Application Logic -->
+  <!-- Firebase + Application Logic (Strictly pure JS inside module — zero HTML comments) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
@@ -251,6 +622,69 @@
       onAuthStateChanged,
       updateProfile
     } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION & INITIALIZATION
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
+      authDomain: "focus-dashboard-5965a.firebaseapp.com",
+      databaseURL: "https://focus-dashboard-5965a-default-rtdb.firebaseio.com",
+      projectId: "focus-dashboard-5965a",
+      storageBucket: "focus-dashboard-5965a.appspot.com",
+      messagingSenderId: "337204334808",
+      appId: "1:337204334808:web:9d0d36bed2fbae9b8147ad"
+    };
+
+    let app = null, db = null, auth = null;
+    try {
+      app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      auth = getAuth(app);
+    } catch (e) {
+      console.warn("Firebase running in offline fallback:", e);
+    }
+
+    // =========================================================================
+    // 2. DATE, TIME & FORMATTING HELPERS
+    // =========================================================================
+    function getLocalDateStr(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY = getLocalDateStr();
+
+    function addDays(baseStr, delta) {
+      const [y, m, d] = baseStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      return getLocalDateStr(dt);
+    }
+
+    function daysBetween(startStr, endStr) {
+      const s = new Date(startStr + 'T00:00:00');
+      const e = new Date(endStr + 'T00:00:00');
+      return Math.round((e - s) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDuration(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const secs = String(s % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function formatMinsToHrs(mins) {
+      const h = (mins / 60).toFixed(1);
+      return `${h}h`;
+    }
+
+    function uid() {
+      return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    }
 
     // =========================================================================
     // 3. INITIAL CLEAN STATE (BLANK SUBJECTS BY DEFAULT) & COURSE ARCHITECTURE
@@ -273,7 +707,7 @@
           dailyGoalHours: 5,
           focusTargetPct: 90,
           adminTimeoutSeconds: 45,
-          subjects: [] // Blank by default; Admin adds subjects cleanly or loads sample curriculum
+          subjects: []
         },
         {
           id: "course_rrb_ntpc",
@@ -441,7 +875,7 @@
             scheduledDate: TODAY,
             portalUrl: "https://testbook.com",
             createdBy: "Admin",
-            status: "Scheduled", // Scheduled | Completed
+            status: "Scheduled",
             result: null
           }
         ],
@@ -454,7 +888,6 @@
       };
     }
 
-    // Load from localStorage if available so Admin uploads & Mock Test entries persist
     function loadInitialState() {
       const def = createDefaultState();
       try {
@@ -513,12 +946,8 @@
       const targetHours = Math.max(1, Number(sub.targetTotalHours || (sub.targetWeeklyHours || 8) * 3));
 
       const signals = [];
-      if (totalTopics > 0) {
-        signals.push(completedTopics / totalTopics);
-      }
-      if (totalTasks > 0) {
-        signals.push(completedTasks / totalTasks);
-      }
+      if (totalTopics > 0) signals.push(completedTopics / totalTopics);
+      if (totalTasks > 0) signals.push(completedTasks / totalTasks);
       if (loggedHours > 0 || (totalTopics === 0 && totalTasks === 0)) {
         signals.push(Math.min(1, loggedHours / targetHours));
       }
@@ -543,7 +972,6 @@
       };
     }
 
-    // Active Course & Course-Scoped Helpers
     function getActiveCourse() {
       if (!appState.courses || appState.courses.length === 0) {
         appState.courses = createDefaultCourses();
@@ -603,7 +1031,6 @@
       appState.settings.adminTimeoutSeconds = course.adminTimeoutSeconds || 45;
       plannerDailyHours = course.dailyGoalHours || 5;
 
-      // Reset timer subject & topic to first subject of newly chosen course
       if (course.subjects.length > 0) {
         timerState.subjectId = course.subjects[0].id;
         const firstTopic = (course.subjects[0].topics || [])[0];
@@ -895,7 +1322,6 @@
         }`;
       });
 
-      // Close mobile sidebar if open
       document.getElementById('sidebar').classList.add('-translate-x-full');
       document.getElementById('sidebar-overlay').classList.add('hidden');
 
@@ -903,7 +1329,6 @@
     };
 
     function renderCurrentTab() {
-      // Destroy existing Chart.js instances
       Object.values(charts).forEach(c => { if (c && typeof c.destroy === 'function') c.destroy(); });
       charts = {};
 
@@ -974,13 +1399,11 @@
         : 100;
       const focusTarget = course.focusTargetPct || 90;
 
-      // Compute automatic syllabus progress for every subject
       const subjectsWithProgress = courseSubjects.map(sub => ({
         ...sub,
         auto: computeSubjectAutoProgress(sub)
       }));
 
-      // AI Recommendations tailored to selected course
       const weakSubjects = [...subjectsWithProgress].sort((a, b) => a.auto.pct - b.auto.pct).slice(0, 2);
       const upcomingExams = [...courseSubjects]
         .filter(s => s.examDate)
@@ -1009,7 +1432,6 @@
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
-        <!-- Active Course Banner -->
         <div class="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <span class="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">${course.code}</span>
@@ -1028,7 +1450,6 @@
           </div>
         </div>
 
-        <!-- KPI Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-3">
@@ -1089,7 +1510,6 @@
           </div>
         </div>
 
-        <!-- Charts Row -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
@@ -1111,9 +1531,7 @@
           </div>
         </div>
 
-        <!-- Bottom Row: Automatic Subject Progress, Upcoming Exams & Mock Tests, AI Recommendations -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Automatic Subject Progress -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
               <div>
@@ -1143,7 +1561,6 @@
             </div>
           </div>
 
-          <!-- Upcoming Exams & Admin Mock Tests -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
               <h2 class="text-sm font-bold text-slate-900">Exams & Scheduled Mock Tests</h2>
@@ -1180,7 +1597,6 @@
             </div>
           </div>
 
-          <!-- AI Recommendations -->
           <div class="bg-navy-900 text-white p-5 rounded-2xl shadow-sm flex flex-col justify-between">
             <div>
               <div class="flex items-center gap-2 mb-4">
@@ -1198,7 +1614,6 @@
         </div>
       `;
 
-      // Render Weekly Productivity Chart
       const days = [];
       const plannedData = [];
       const actualData = [];
@@ -1227,7 +1642,6 @@
         }
       });
 
-      // Render Focus Trend Chart
       const focusLabels = courseSessions.slice(-7).map((s, idx) => s.date.slice(5) + ` #${idx + 1}`);
       const focusScores = courseSessions.slice(-7).map(s => s.focusPct);
       charts.focusTrend = new Chart(document.getElementById('chart-focus-trend'), {
@@ -1294,7 +1708,6 @@
       const done = filtered.filter(t => t.completed).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
 
-      // Build Calendar Grid
       const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
       const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
       const monthName = new Date(calendarYear, calendarMonth, 1).toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -1325,7 +1738,6 @@
         `;
       }
 
-      // Completion History Log
       const completedHistory = courseTasks
         .filter(t => t.completed && t.completedAt)
         .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
@@ -1334,7 +1746,6 @@
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Left: Calendar & Historical Tracking -->
           <div class="space-y-6">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div class="flex items-center justify-between mb-4">
@@ -1355,7 +1766,6 @@
               </div>
             </div>
 
-            <!-- Actual Completion History -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <h2 class="text-sm font-bold text-slate-900 mb-3">Actual Completion History</h2>
               <div class="space-y-2.5">
@@ -1375,9 +1785,7 @@
             </div>
           </div>
 
-          <!-- Right: Task List & Filters -->
           <div class="lg:col-span-2 space-y-4">
-            <!-- Filters Bar -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap gap-1.5">
@@ -1387,7 +1795,7 @@
                     }">${f}</button>
                   `).join('')}
                 </div>
-                <select onchange="setTodoStatusFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select onchange="setTodoStatusFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700">
                   ${['All', 'Completed', 'Pending', 'Missed'].map(s => `<option value="${s}" ${todoStatusFilter === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
                 </select>
               </div>
@@ -1401,7 +1809,6 @@
                 </div>
               ` : ''}
 
-              <!-- Progress Bar -->
               <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-4">
                 <div class="flex-1">
                   <div class="flex justify-between text-xs mb-1">
@@ -1418,17 +1825,18 @@
               </div>
             </div>
 
-            <!-- Tasks List -->
             <div class="space-y-2.5">
               ${filtered.length ? filtered.map(t => {
-                const sub = getSubject(t.subjectId);
+                const sub = t.subjectId === '__OTHER__'
+                  ? { name: t.customSubjectName || 'General Study', color: '#64748B' }
+                  : getSubject(t.subjectId);
                 const isMissed = !t.completed && t.scheduledDate < TODAY;
                 const isCompletedLate = t.completed && t.completedAt && t.completedAt > t.scheduledDate;
                 const prioBadge = t.priority === 'High' ? 'bg-red-50 text-red-700' : t.priority === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
 
                 return `
                   <div class="bg-white p-4 rounded-2xl border ${isMissed ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-sm flex items-start gap-3.5 transition hover:border-blue-300">
-                    <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskComplete('${t.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                    <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskComplete('${t.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
                     <div class="flex-1 min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
                         <h3 class="text-sm font-bold ${t.completed ? 'line-through text-slate-400' : 'text-slate-900'}">${t.title}</h3>
@@ -1491,7 +1899,6 @@
       const task = appState.tasks.find(t => t.id === taskId);
       if (!task) return;
       task.completed = !task.completed;
-      // Preserve both original scheduledDate and actual completion date!
       task.completedAt = task.completed ? TODAY : null;
       saveState();
       showToast(task.completed ? `Marked "${task.title}" completed on ${TODAY}.` : `Task unmarked as incomplete.`, task.completed ? 'success' : 'info');
@@ -1511,7 +1918,6 @@
       const initialSubId = t ? t.subjectId : (courseSubjects[0]?.id || '__OTHER__');
       const isCustomSub = !courseSubjects.some(s => s.id === initialSubId);
 
-      // Build smart dropdown options from subject topics + standard templates
       const initialSub = courseSubjects.find(s => s.id === initialSubId);
       const topicOptions = (initialSub?.topics || []).map(tp => tp.name);
       const allPresets = [...topicOptions, ...STANDARD_TASK_TEMPLATES];
@@ -1523,17 +1929,15 @@
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')" class="space-y-3.5 text-xs">
-          <!-- Step 1: Subject Dropdown or Other -->
           <div>
             <label class="block font-semibold text-slate-700 mb-1">1. Select Course Subject *</label>
             <select id="tf-subject-select" onchange="onTaskSubjectDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
               ${courseSubjects.map(s => `<option value="${s.id}" ${initialSubId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
               <option value="__OTHER__" ${isCustomSub ? 'selected' : ''}>Other (Type custom subject...)</option>
             </select>
-            <input type="text" id="tf-subject-custom" value="${isCustomSub && t ? (t.customSubjectName || '') : ''}" placeholder="Enter custom subject name..." class="${isCustomSub ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="tf-subject-custom" value="${isCustomSub && t ? (t.customSubjectName || '') : ''}" placeholder="Enter custom subject name..." class="${isCustomSub ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
           </div>
 
-          <!-- Step 2: Task / Topic Dropdown or Other -->
           <div>
             <label class="block font-semibold text-slate-700 mb-1">2. Select Study Task / Syllabus Topic *</label>
             <select id="tf-title-select" onchange="onTaskTitleDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
@@ -1543,7 +1947,7 @@
               </optgroup>
               <option value="__OTHER__" ${isCustomTitle ? 'selected' : ''}>Other (Type custom task...)</option>
             </select>
-            <input type="text" id="tf-title-custom" value="${isCustomTitle ? t.title : ''}" placeholder="Type custom task title..." class="${isCustomTitle ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="tf-title-custom" value="${isCustomTitle ? t.title : ''}" placeholder="Type custom task title..." class="${isCustomTitle ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -1665,7 +2069,6 @@
     // =========================================================================
     // 8. MODULE 3: FOCUS TIMER & DISTRACTION MONITORING + EXTENSION BRIDGE
     // =========================================================================
-    // Chrome Extension Bridge Listener
     window.addEventListener('message', (event) => {
       if (!event.data || typeof event.data !== 'object') return;
       if (event.data.type === 'STUDYFLOW_EXT_PONG') {
@@ -1682,7 +2085,6 @@
       }
     });
 
-    // Ping extension on load
     window.postMessage({ type: 'STUDYFLOW_EXT_PING' }, '*');
 
     function recordDistractionEvent(site, durationSec = 15) {
@@ -1692,7 +2094,6 @@
       timerState.distractionSeconds += durationSec;
       timerState.distractions.push({ site, startTime, endTime, durationSeconds: durationSec });
 
-      // Show warning banner
       document.getElementById('distraction-banner-title').textContent = `Monitored Website Opened: ${site}`;
       document.getElementById('distraction-banner-msg').textContent = appState.settings.warningMessage;
       document.getElementById('distraction-banner').classList.remove('hidden');
@@ -1831,7 +2232,6 @@
       appState.sessions.unshift(sessionRecord);
       saveState();
 
-      // End-of-session report modal
       openCustomModal(`
         <div class="text-center mb-5">
           <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
@@ -1876,6 +2276,28 @@
       lucide.createIcons();
     };
 
+    window.addDistractingSite = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('new-dist-site');
+      const site = inp.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!site) return;
+      if (!appState.settings.distractingSites.includes(site)) {
+        appState.settings.distractingSites.push(site);
+        saveState();
+        showToast(`Added ${site} to monitored websites.`, "success");
+      }
+      inp.value = '';
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    window.removeDistractingSite = (site) => {
+      appState.settings.distractingSites = appState.settings.distractingSites.filter(s => s !== site);
+      saveState();
+      renderFocus();
+      lucide.createIcons();
+    };
+
     function renderFocus() {
       const course = getActiveCourse();
       const courseSubjects = getActiveSubjects();
@@ -1892,7 +2314,6 @@
       const main = document.getElementById('main-view');
       main.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Left: Active Timer Console -->
           <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex gap-2">
@@ -1907,7 +2328,6 @@
               </div>
             </div>
 
-            <!-- Clock Display -->
             <div class="py-8 rounded-2xl bg-navy-900 text-white text-center relative overflow-hidden">
               <p class="text-xs uppercase tracking-widest text-blue-300 font-semibold mb-2">
                 ${timerState.active ? (timerState.paused ? 'Session Paused' : 'Active Focus Session') : `Planned Duration: ${timerState.plannedMinutes} mins`}
@@ -1931,7 +2351,6 @@
               </div>
             </div>
 
-            <!-- Live Telemetry Strip -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <p class="text-[11px] text-slate-500">Focused Time</p>
@@ -1951,7 +2370,6 @@
               </div>
             </div>
 
-            <!-- Dropdown-First Session Configuration (Zero Typing Needed Unless "Other") -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Select Subject (${course.code})</label>
@@ -1977,6 +2395,60 @@
               </div>
             </div>
           </div>
+
+          <div class="space-y-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900">Distraction Monitor</h2>
+                <button onclick="toggleMonitoringPause()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${timerState.monitoringPaused ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">
+                  ${timerState.monitoringPaused ? 'Resume Monitor' : 'Pause Monitor'}
+                </button>
+              </div>
+              <p class="text-xs text-slate-500">Monitored domains only trigger alerts during active study sessions.</p>
+
+              <form onsubmit="addDistractingSite(event)" class="flex gap-2">
+                <input type="text" id="new-dist-site" placeholder="e.g., x.com" class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl" />
+                <button type="submit" class="px-3 py-1.5 bg-navy-900 text-white text-xs font-semibold rounded-xl">Add</button>
+              </form>
+
+              <div class="flex flex-wrap gap-1.5">
+                ${appState.settings.distractingSites.map(site => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">
+                    ${site}
+                    <button onclick="removeDistractingSite('${site}')" class="text-slate-400 hover:text-red-600">✕</button>
+                  </span>
+                `).join('')}
+              </div>
+
+              <div class="pt-3 border-t border-slate-100">
+                <button onclick="triggerTestDistraction()" class="w-full py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-xl transition">
+                  Simulate Distraction Alert (Test)
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Recent Study Sessions (${course.code})</h2>
+              <div class="space-y-2.5">
+                ${courseSessions.length ? courseSessions.slice(0, 5).map(s => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between">
+                    <div class="min-w-0 pr-2">
+                      <p class="font-bold text-slate-800 truncate">${getSubject(s.subjectId).name}</p>
+                      <p class="text-[11px] text-slate-500 truncate">${s.topic} · ${s.date}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="font-bold text-blue-600 block">${formatMinsToHrs(Math.round(s.totalSeconds / 60))}</span>
+                      <span class="text-[10px] font-semibold text-emerald-600">${s.focusPct}% Focus</span>
+                    </div>
+                  </div>
+                `).join('') : '<p class="text-xs text-slate-400">No study sessions logged yet for this course.</p>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     window.onFocusSubjectDropdownChange = (val) => {
       timerState.subjectId = val;
       const sub = getActiveSubjects().find(s => s.id === val);
@@ -2009,7 +2481,6 @@
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
-        <!-- Top Info & Summary KPIs -->
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
             <p class="text-xs text-slate-500">Scheduled Mocks (${course.code})</p>
@@ -2033,7 +2504,6 @@
           </div>
         </div>
 
-        <!-- Performance Trend Chart (if completed mocks exist) -->
         ${completedMocks.length ? `
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-3">
@@ -2046,7 +2516,6 @@
           </div>
         ` : ''}
 
-        <!-- Mock Test Schedule & Marks Entry Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -2174,12 +2643,9 @@
             </div>
           </div>
 
-          <!-- Real-Time Auto-Calculated Breakdown -->
           <div class="p-3.5 rounded-xl bg-navy-900 text-white space-y-2">
             <p class="text-[10px] uppercase tracking-wider text-blue-300 font-bold">Automatic System Calculations</p>
-            <div class="grid grid-cols-4 gap-2 text-center" id="mr-live-preview">
-              <!-- Populated by recalcMockPreview() -->
-            </div>
+            <div class="grid grid-cols-4 gap-2 text-center" id="mr-live-preview"></div>
           </div>
 
           <div class="flex justify-end gap-2 pt-2">
@@ -2426,7 +2892,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           </p>
         </div>
 
-        <!-- Study Plans List -->
         <div class="space-y-4">
           ${coursePlans.map(plan => `
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -2465,7 +2930,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
     // =========================================================================
     // 10. MODULE 5: ADMIN COURSE CURRICULUM MANAGER & AI FALLBACK PORTAL
     // =========================================================================
-    // Background SLA Countdown Checker (runs every second)
     setInterval(() => {
       let changed = false;
       const now = Date.now();
@@ -2489,6 +2953,114 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         }
       });
       if (changed) {
+        saveState();
+        updateAdminBadge();
+        if (currentTab === 'admin' || currentTab === 'planner') {
+          renderCurrentTab();
+        }
+      }
+    }, 1000);
+
+    window.adminSelectManagedCourse = (courseId) => {
+      adminManagedCourseId = courseId;
+      renderAdmin();
+      lucide.createIcons();
+    };
+
+    window.openCreateCourseModal = () => {
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-900">Create New Academic Course</h3>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="createNewCourse(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">Course Name *</label>
+              <input type="text" id="nc-name" required placeholder="e.g., GATE Computer Science" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Course Code *</label>
+              <input type="text" id="nc-code" required placeholder="GATE-CS" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Daily Goal (hrs)</label>
+              <input type="number" id="nc-hours" step="0.5" min="1" max="16" value="6" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Focus Target (%)</label>
+              <input type="number" id="nc-focus" min="50" max="100" value="92" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Admin SLA (sec)</label>
+              <input type="number" id="nc-sla" min="10" max="86400" value="45" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-3">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Create Course</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.createNewCourse = (e) => {
+      e.preventDefault();
+      const newCourse = {
+        id: 'course_' + uid(),
+        name: document.getElementById('nc-name').value.trim(),
+        code: document.getElementById('nc-code').value.trim().toUpperCase(),
+        dailyGoalHours: Number(document.getElementById('nc-hours').value) || 5,
+        focusTargetPct: Number(document.getElementById('nc-focus').value) || 90,
+        adminTimeoutSeconds: Number(document.getElementById('nc-sla').value) || 45,
+        subjects: []
+      };
+      appState.courses.push(newCourse);
+      adminManagedCourseId = newCourse.id;
+      saveGlobalAdminDataToFirebase();
+      saveState();
+      syncHeaderCourseDropdown();
+      closeCustomModal();
+      showToast(`Course "${newCourse.name}" created with blank subjects!`, "success");
+      renderCurrentTab();
+    };
+
+    window.updateCourseParameters = (e, courseId) => {
+      e.preventDefault();
+      const c = appState.courses.find(x => x.id === courseId);
+      if (!c) return;
+      c.name = document.getElementById('cp-name').value.trim();
+      c.code = document.getElementById('cp-code').value.trim().toUpperCase();
+      c.dailyGoalHours = Number(document.getElementById('cp-hours').value) || 5;
+      c.focusTargetPct = Number(document.getElementById('cp-focus').value) || 90;
+      c.adminTimeoutSeconds = Math.max(10, Number(document.getElementById('cp-sla').value) || 45);
+      if (getActiveCourse().id === c.id) {
+        appState.settings.adminTimeoutSeconds = c.adminTimeoutSeconds;
+        plannerDailyHours = c.dailyGoalHours;
+      }
+      saveGlobalAdminDataToFirebase();
+      saveState();
+      syncHeaderCourseDropdown();
+      showToast(`Updated parameters for ${c.name}.`, "success");
+      renderCurrentTab();
+    };
+
+    window.deleteManagedCourse = (courseId) => {
+      if (appState.courses.length <= 1) return showToast("At least one course must remain.", "warning");
+      appState.courses = appState.courses.filter(c => c.id !== courseId);
+      if (appState.profile.selectedCourseId === courseId) {
+        appState.profile.selectedCourseId = appState.courses[0].id;
+      }
+      adminManagedCourseId = appState.courses[0].id;
+      saveGlobalAdminDataToFirebase();
+      saveState();
+      syncHeaderCourseDropdown();
+      showToast("Course deleted.", "info");
+      renderCurrentTab();
+    };
+
     window.loadSampleCurriculumForAdmin = () => {
       const samples = createSampleCoursesWithData();
       appState.courses = samples;
@@ -2621,7 +3193,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       renderCurrentTab();
     };
 
-    // Admin-Only Mock Test Creation & Deletion
     window.openAdminMockTestModal = (courseId) => {
       const c = appState.courses.find(x => x.id === courseId) || getActiveCourse();
       openCustomModal(`
@@ -2702,10 +3273,10 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         </div>
         <p class="text-xs text-slate-500 mb-3">Upload a <strong>.csv</strong> or <strong>.json</strong> file, or paste rows below. Syllabus % is auto-calculated from topics & hours.</p>
         <div class="flex items-center justify-between gap-2 mb-2">
-          <input type="file" accept=".csv,.json,.txt" onchange="handleBulkFileSelect(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+          <input type="file" accept=".csv,.json,.txt" onchange="handleBulkFileSelect(event)" class="text-xs text-slate-600" />
           <button type="button" onclick="fillSampleBulkTemplate()" class="text-xs font-semibold text-blue-600 hover:underline shrink-0">Load Sample CSV</button>
         </div>
-        <textarea id="bulk-upload-text" rows="6" class="w-full px-3 py-2 font-mono text-[11px] border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">${sampleCSV}</textarea>
+        <textarea id="bulk-upload-text" rows="6" class="w-full px-3 py-2 font-mono text-[11px] border border-slate-200 rounded-xl">${sampleCSV}</textarea>
         <div class="flex justify-end gap-2 pt-3">
           <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Cancel</button>
           <button type="button" onclick="processBulkSubjectUpload('${c.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Import Subjects</button>
@@ -2843,7 +3414,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       appState.settings.adminTimeoutSeconds = sec;
       const c = getActiveCourse();
       c.adminTimeoutSeconds = sec;
-      saveGlobalCoursesToFirebase();
+      saveGlobalAdminDataToFirebase();
       saveState();
       showToast(`Admin fallback timeout set to ${sec} seconds.`, "info");
     };
@@ -2864,7 +3435,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
-        <!-- SECTION 1: ADMIN COURSE & CURRICULUM UPLOAD MANAGER -->
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
@@ -2887,7 +3457,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </div>
           </div>
 
-          <!-- Course Parameters Form -->
           <form onsubmit="updateCourseParameters(event, '${managedCourse.id}')" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
             <div class="lg:col-span-2">
               <label class="block font-semibold text-slate-700 mb-1">Course Name</label>
@@ -2914,7 +3483,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </div>
           </form>
 
-          <!-- Course Subjects Table Header -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
               Subjects in ${managedCourse.name} (${(managedCourse.subjects || []).length})
@@ -2932,7 +3500,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </div>
           </div>
 
-          <!-- Course Subjects Table -->
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
@@ -2976,7 +3543,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           </div>
         </div>
 
-        <!-- SECTION 2: ADMIN-ONLY MOCK TEST SCHEDULER -->
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -3024,7 +3590,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           </div>
         </div>
 
-        <!-- SECTION 3: STUDENT MONITORING & ADMIN-FIRST AI FALLBACK -->
         <div class="bg-navy-900 text-white p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> Admin-First AI Fallback Control (${getActiveCourse().code})</h2>
@@ -3036,7 +3601,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           </div>
         </div>
 
-        <!-- Student Monitoring KPIs -->
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-2xl border border-slate-200">
             <p class="text-xs text-slate-500">Student & Active Course</p>
@@ -3056,7 +3620,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           </div>
         </div>
 
-        <!-- Review Queue -->
         <div class="space-y-4">
           <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue & Audit Log</h3>
           ${appState.studyPlans.length ? appState.studyPlans.map(plan => {
@@ -3125,7 +3688,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                   <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-extrabold">${auto.pct}% Auto</span>
                 </div>
 
-                <!-- Automatic Progress Bar -->
                 <div>
                   <div class="flex justify-between text-[11px] text-slate-500 mb-1">
                     <span>Automatic Progress (${auto.breakdown})</span>
@@ -3136,7 +3698,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
                   </div>
                 </div>
 
-                <!-- Topic Checklist (Tick to auto-update Syllabus %) -->
                 <div>
                   <p class="text-xs font-semibold text-slate-700 mb-1.5">Syllabus Topics (Tick as completed)</p>
                   <div class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
@@ -3172,7 +3733,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           }).join('') : '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">Subjects are blank for this course. Add subjects in the Admin Course Manager.</div>'}
         </div>
 
-        <!-- Warning Message Setting -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
           <h3 class="text-sm font-bold text-slate-900">Distraction Warning Message</h3>
           <div class="flex flex-col sm:flex-row gap-3">
@@ -3199,7 +3759,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       const sub = getActiveSubjects().find(s => s.id === id);
       if (sub) {
         sub.notes = val;
-        saveGlobalCoursesToFirebase();
+        saveGlobalAdminDataToFirebase();
         saveState();
         showToast("Subject notes saved.", "success");
       }
@@ -3233,7 +3793,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           title: document.getElementById('dl-title').value.trim(),
           url: document.getElementById('dl-url').value.trim()
         });
-        saveGlobalCoursesToFirebase();
+        saveGlobalAdminDataToFirebase();
         saveState();
         closeCustomModal();
         showToast("Drive link attached.", "success");
