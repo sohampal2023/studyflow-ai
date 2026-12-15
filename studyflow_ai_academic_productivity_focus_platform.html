@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyFlow AI — Intelligent Study Management & Focus Platform</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: { 900: '#0F172A', 800: '#1E293B', 700: '#1E3A8A' },
+            brand: { 600: '#2563EB', 500: '#3B82F6', 50: '#EFF6FF' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .sidebar-transition { transition: transform 0.25s ease, width 0.25s ease; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .pulse-dot { animation: pulseDot 2s infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Active Distraction Warning Banner -->
+  <div id="distraction-banner" class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white px-4 py-3 shadow-lg flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 max-w-5xl mx-auto w-full">
+      <i data-lucide="shield-alert" class="w-6 h-6 shrink-0"></i>
+      <div class="flex-1">
+        <p class="font-semibold text-sm" id="distraction-banner-title">Distraction Detected</p>
+        <p class="text-xs text-red-100" id="distraction-banner-msg">You are currently in a study session. Return to your study task.</p>
+      </div>
+      <button onclick="dismissDistractionBanner()" class="px-3 py-1.5 bg-white text-red-700 font-semibold text-xs rounded-lg hover:bg-red-50 transition">
+        Return to Study
+      </button>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 fade-in">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-navy-700 text-white flex items-center justify-center">
+            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900" id="auth-modal-title">Sign In to StudyFlow AI</h3>
+            <p class="text-xs text-slate-500">Sync your academic workspace across devices</p>
+          </div>
+        </div>
+        <button onclick="closeAuthModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="auth-name-wrap" class="hidden">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+          <input type="text" id="auth-name" placeholder="Alex Rivera" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+          <input type="email" id="auth-email" required placeholder="student@university.edu" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div id="auth-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></div>
+        <button type="submit" id="auth-submit-btn" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition shadow-sm">
+          Sign In
+        </button>
+      </form>
+      <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+        <button type="button" onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-blue-600 hover:underline font-medium">
+          Need an account? Sign Up
+        </button>
+        <button type="button" onclick="closeAuthModal()" class="text-slate-500 hover:text-slate-700 font-medium">
+          Continue in Demo Mode
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Custom Modal (Task Add/Edit, End Session Report, Admin Reject) -->
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="custom-modal-content" class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 fade-in custom-scrollbar"></div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="min-h-screen flex bg-slate-50">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 bg-slate-900/50 z-30 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-transition fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-navy-900 text-slate-200 flex flex-col shrink-0 -translate-x-full lg:translate-x-0 border-r border-slate-800">
+      <!-- Brand -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800/80">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-900/40">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-bold text-white tracking-tight text-base block leading-tight">StudyFlow AI</span>
+            <span class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">Academic OS</span>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar" id="sidebar-nav">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard Overview</span>
+        </button>
+        <button onclick="switchTab('todo')" data-tab="todo" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="check-square" class="w-4 h-4"></i>
+          <span>Smart To-Do & History</span>
+        </button>
+        <button onclick="switchTab('focus')" data-tab="focus" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="timer" class="w-4 h-4"></i>
+          <span>Focus Timer & Monitor</span>
+          <span id="nav-active-session-dot" class="hidden ml-auto w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+        </button>
+        <button onclick="switchTab('planner')" data-tab="planner" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>AI Adaptive Planner</span>
+        </button>
+        <button onclick="switchTab('admin')" data-tab="admin" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>Admin Review & Analytics</span>
+          <span id="nav-admin-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('subjects')" data-tab="subjects" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>Subjects, Notes & Settings</span>
+        </button>
+      </nav>
+
+      <!-- Extension & Sync Status Card -->
+      <div class="p-3 m-3 rounded-xl bg-slate-800/70 border border-slate-700/60 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Workspace</span>
+          <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Demo Mode
+          </span>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Focus Extension</span>
+          <span id="ext-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-700 text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Standby
+          </span>
+        </div>
+      </div>
+
+      <!-- User Profile Footer -->
+      <div class="p-4 border-t border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="user-avatar" class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">AR</div>
+          <div class="min-w-0">
+            <p id="user-display-name" class="text-xs font-semibold text-white truncate">Alex Rivera (Demo)</p>
+            <p id="user-display-email" class="text-[11px] text-slate-400 truncate">demo@studyflow.ai</p>
+          </div>
+        </div>
+        <button id="auth-action-btn" onclick="openAuthModal()" title="Sign In / Cloud Sync" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition shrink-0">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h1 id="header-title" class="text-lg font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
+            <p id="header-subtitle" class="text-xs text-slate-500 hidden sm:block">Academic performance, focus telemetry, and AI recommendations</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div id="header-live-timer" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold cursor-pointer" onclick="switchTab('focus')">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+            <span id="header-timer-text">00:00:00</span>
+          </div>
+          <button onclick="openTaskModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">New Task</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic View Container -->
+      <main id="main-view" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+        <!-- Rendered dynamically by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Firebase + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    // =========================================================================
+    // 1. FIREBASE INITIALIZATION
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
+      authDomain: "focus-dashboard-5965a.firebaseapp.com",
+      databaseURL: "https://focus-dashboard-5965a-default-rtdb.firebaseio.com",
+      projectId: "focus-dashboard-5965a",
+      storageBucket: "focus-dashboard-5965a.appspot.com",
+      messagingSenderId: "337204334808",
+      appId: "1:337204334808:web:9d0d36bed2fbae9b8147ad"
+    };
+
+    let fbApp = null, db = null, auth = null;
+    try {
+      fbApp = initializeApp(firebaseConfig);
+      db = getDatabase(fbApp);
+      auth = getAuth(fbApp);
+    } catch (err) {
+      console.warn("Firebase initialization fallback to Demo mode:", err);
+    }
+
+    // =========================================================================
+    // 2. DATE & UTILITY HELPERS
+    // =========================================================================
+    function formatDateISO(date) {
+      const d = new Date(date);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function addDays(dateStr, days) {
+      const d = new Date(dateStr + 'T12:00:00');
+      d.setDate(d.getDate() + days);
+      return formatDateISO(d);
+    }
+
+    function daysBetween(dateStr1, dateStr2) {
+      const d1 = new Date(dateStr1 + 'T00:00:00');
+      const d2 = new Date(dateStr2 + 'T00:00:00');
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDuration(seconds) {
+      const s = Math.max(0, Math.floor(seconds));
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      if (hrs > 0) return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatMinsToHrs(mins) {
+      const h = (mins / 60).toFixed(1);
+      return `${h}h`;
+    }
+
+    function uid() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    const TODAY = formatDateISO(new Date());
+
+    // =========================================================================
+    // 3. INITIAL DEMO DATA & APPLICATION STATE
+    // =========================================================================
+    function createDefaultState() {
+      return {
+        profile: {
+          name: "Alex Rivera",
+          email: "demo@studyflow.ai",
+          dailyGoalHours: 5,
+          streakDays: 9
+        },
+        subjects: [
+          {
+            id: "sub_cs",
+            name: "Data Structures & Algorithms",
+            code: "CS-301",
+            syllabusPct: 68,
+            difficulty: "High",
+            examDate: addDays(TODAY, 14),
+            color: "#2563EB",
+            notes: "Focus on Dynamic Programming, Graph traversals (BFS/DFS), and Red-Black Trees.",
+            driveLinks: [
+              { title: "DP Pattern Sheet (Drive)", url: "https://drive.google.com" },
+              { title: "Lecture Slides Week 1-8", url: "https://drive.google.com" }
+            ]
+          },
+          {
+            id: "sub_math",
+            name: "Linear Algebra & Calculus",
+            code: "MATH-204",
+            syllabusPct: 52,
+            difficulty: "High",
+            examDate: addDays(TODAY, 9),
+            color: "#7C3AED",
+            notes: "Eigenvalues, eigenvectors, and multivariable integration need extra problem sets.",
+            driveLinks: [
+              { title: "Formula Compendium PDF", url: "https://drive.google.com" }
+            ]
+          },
+          {
+            id: "sub_os",
+            name: "Operating Systems",
+            code: "CS-310",
+            syllabusPct: 81,
+            difficulty: "Medium",
+            examDate: addDays(TODAY, 21),
+            color: "#0EA5E9",
+            notes: "CPU scheduling, deadlocks, virtual memory paging.",
+            driveLinks: []
+          },
+          {
+            id: "sub_econ",
+            name: "Macroeconomics",
+            code: "ECON-105",
+            syllabusPct: 74,
+            difficulty: "Low",
+            examDate: addDays(TODAY, 28),
+            color: "#10B981",
+            notes: "Monetary policy, IS-LM model, inflation dynamics.",
+            driveLinks: []
+          }
+        ],
+        tasks: [
+          {
+            id: "t_1",
+            title: "Solve 5 Dynamic Programming Problems",
+            description: "Knapsack, LIS, and Edit Distance on LeetCode.",
+            subjectId: "sub_cs",
+            category: "Study",
+            priority: "High",
+            scheduledDate: TODAY,
+            deadline: TODAY,
+            reminder: "16:00",
+            recurring: "Daily",
+            completed: true,
+            completedAt: TODAY
+          },
+          {
+            id: "t_2",
+            title: "Eigenvalues & Diagonalization Practice Set",
+            description: "Complete Chapter 5 exercises 1-15.",
+            subjectId: "sub_math",
+            category: "Assignment",
+            priority: "High",
+            scheduledDate: TODAY,
+            deadline: addDays(TODAY, 1),
+            reminder: "18:30",
+            recurring: "None",
+            completed: false,
+            completedAt: null
+          },
+          {
+            id: "t_3",
+            title: "Revise Virtual Memory & Page Replacement",
+            description: "Compare LRU, FIFO, and Optimal algorithms.",
+            subjectId: "sub_os",
+            category: "Revision",
+            priority: "Medium",
+            scheduledDate: TODAY,
+            deadline: addDays(TODAY, 2),
+            reminder: "20:00",
+            recurring: "Weekly",
+            completed: false,
+            completedAt: null
+          },
+          {
+            id: "t_4",
+            title: "Graph Theory Mock Quiz",
+            description: "Timed 45-minute quiz on Dijkstra and MST.",
+            subjectId: "sub_cs",
+            category: "Exam",
+            priority: "High",
+            scheduledDate: addDays(TODAY, -1),
+            deadline: addDays(TODAY, -1),
+            reminder: "14:00",
+            recurring: "None",
+            completed: true,
+            completedAt: TODAY // Completed late! Preserves both scheduledDate and completedAt
+          },
+          {
+            id: "t_5",
+            title: "Multivariable Integrals Worksheet",
+            description: "Double and triple integrals in polar coordinates.",
+            subjectId: "sub_math",
+            category: "Study",
+            priority: "High",
+            scheduledDate: addDays(TODAY, -2),
+            deadline: addDays(TODAY, -2),
+            reminder: "",
+            recurring: "None",
+            completed: false,
+            completedAt: null // Missed/Overdue
+          },
+          {
+            id: "t_6",
+            title: "Summarize Monetary Policy Chapter",
+            description: "Create 1-page revision sheet.",
+            subjectId: "sub_econ",
+            category: "Revision",
+            priority: "Low",
+            scheduledDate: addDays(TODAY, -3),
+            deadline: addDays(TODAY, -3),
+            reminder: "",
+            recurring: "None",
+            completed: true,
+            completedAt: addDays(TODAY, -3)
+          }
+        ],
+        sessions: [
+          {
+            id: "s_1",
+            subjectId: "sub_cs",
+            topic: "Dynamic Programming Memoization",
+            date: TODAY,
+            plannedMinutes: 50,
+            totalSeconds: 3000,
+            pausedSeconds: 120,
+            distractionSeconds: 180,
+            distractions: [
+              { site: "youtube.com", startTime: "10:14:00", endTime: "10:17:00", durationSeconds: 180 }
+            ],
+            focusPct: 94,
+            notes: "Good progress on 2D DP tables."
+          },
+          {
+            id: "s_2",
+            subjectId: "sub_math",
+            topic: "Matrix Decomposition",
+            date: addDays(TODAY, -1),
+            plannedMinutes: 60,
+            totalSeconds: 3600,
+            pausedSeconds: 180,
+            distractionSeconds: 420,
+            distractions: [
+              { site: "reddit.com", startTime: "15:20:00", endTime: "15:24:00", durationSeconds: 240 },
+              { site: "instagram.com", startTime: "15:40:00", endTime: "15:43:00", durationSeconds: 180 }
+            ],
+            focusPct: 88,
+            notes: "Need to review SVD theorem again."
+          },
+          {
+            id: "s_3",
+            subjectId: "sub_os",
+            topic: "Deadlock Avoidance Banker's Algorithm",
+            date: addDays(TODAY, -2),
+            plannedMinutes: 45,
+            totalSeconds: 2700,
+            pausedSeconds: 60,
+            distractionSeconds: 60,
+            distractions: [
+              { site: "youtube.com", startTime: "11:05:00", endTime: "11:06:00", durationSeconds: 60 }
+            ],
+            focusPct: 98,
+            notes: "Very focused session."
+          }
+        ],
+        studyPlans: [
+          {
+            id: "plan_1",
+            title: "Pre-Midterm Intensive Week Plan",
+            horizon: "Weekly",
+            createdAt: new Date(Date.now() - 3600000).toISOString(),
+            status: "Pending Review", // Pending Review | Admin Approved | Admin Rejected | AI Fallback Generated
+            adminFeedback: "",
+            submittedAt: Date.now(),
+            timeoutSeconds: 45, // Configurable timeout for demo
+            blocks: [
+              { day: "Day 1", time: "09:00 - 11:00", subject: "Linear Algebra & Calculus", topic: "Eigenvalues & Practice Problems", type: "Deep Study" },
+              { day: "Day 1", time: "14:00 - 15:30", subject: "Data Structures & Algorithms", topic: "Dynamic Programming Patterns", type: "Practice" },
+              { day: "Day 2", time: "09:30 - 11:00", subject: "Linear Algebra & Calculus", topic: "Missed Worksheet Catch-up", type: "Recovery" },
+              { day: "Day 2", time: "16:00 - 17:30", subject: "Operating Systems", topic: "Virtual Memory Revision", type: "Revision" },
+              { day: "Day 3", time: "10:00 - 12:00", subject: "Data Structures & Algorithms", topic: "Timed Mock Test #1", type: "Mock Test" }
+            ],
+            auditLog: [
+              { time: new Date().toLocaleTimeString(), event: "Student submitted plan for Admin Review." }
+            ]
+          }
+        ],
+        settings: {
+          distractingSites: ["youtube.com", "facebook.com", "instagram.com", "reddit.com"],
+          warningMessage: "You are currently in a study session. Return to your study task.",
+          adminTimeoutSeconds: 45
+        }
+      };
+    }
+
+    let appState = createDefaultState();
+    let currentUser = null;
+    let currentTab = 'dashboard';
+    let authMode = 'signin';
+    let charts = {};
+
+    // To-Do View State
+    let todoFilter = 'Today'; // Today, Yesterday, This Week, Previous Week, This Month, Custom, All
+    let todoStatusFilter = 'All'; // All, Completed, Pending, Missed
+    let todoSelectedDate = TODAY;
+    let calendarMonth = new Date().getMonth();
+    let calendarYear = new Date().getFullYear();
+    let customRangeStart = addDays(TODAY, -7);
+    let customRangeEnd = TODAY;
+
+    // Focus Timer State
+    let timerState = {
+      active: false,
+      paused: false,
+      monitoringPaused: false,
+      mode: 'pomodoro25', // pomodoro25, pomodoro50, custom
+      plannedMinutes: 25,
+      subjectId: 'sub_cs',
+      topic: 'Dynamic Programming Practice',
+      notes: '',
+      totalSeconds: 0,
+      pausedSeconds: 0,
+      distractionSeconds: 0,
+      distractions: [],
+      intervalId: null,
+      extensionConnected: false
+    };
+
+    // Planner State
+    let plannerHorizon = 'Weekly';
+    let plannerDailyHours = 5;
+    let plannerGenerating = false;
+
+    // =========================================================================
+    // 4. FIREBASE AUTH & REALTIME DATABASE SYNC
+    // =========================================================================
+    async function saveState() {
+      if (currentUser && db) {
+        try {
+          await set(ref(db, `users/${currentUser.uid}/studyflow`), appState);
+          updateSyncBadge('synced');
+        } catch (err) {
+          console.warn("Firebase write error (likely security rules):", err.message);
+          updateSyncBadge('demo');
+        }
+      }
+    }
+
+    function updateSyncBadge(status) {
+      const badge = document.getElementById('sync-status-badge');
+      if (!badge) return;
+      if (status === 'synced') {
+        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Synced`;
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Demo Mode`;
+      }
+    }
+
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        const nameEl = document.getElementById('user-display-name');
+        const emailEl = document.getElementById('user-display-email');
+        const avatarEl = document.getElementById('user-avatar');
+        const btnEl = document.getElementById('auth-action-btn');
+
+        if (user) {
+          const displayName = user.displayName || user.email.split('@')[0];
+          nameEl.textContent = displayName;
+          emailEl.textContent = user.email;
+          avatarEl.textContent = displayName.slice(0, 2).toUpperCase();
+          btnEl.title = "Sign Out";
+          btnEl.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i>`;
+          btnEl.onclick = handleSignOut;
+
+          try {
+            const snap = await get(ref(db, `users/${user.uid}/studyflow`));
+            if (snap.exists()) {
+              const loaded = snap.val();
+              appState = {
+                ...createDefaultState(),
+                ...loaded,
+                tasks: loaded.tasks || [],
+                sessions: loaded.sessions || [],
+                subjects: loaded.subjects || [],
+                studyPlans: loaded.studyPlans || []
+              };
+            } else {
+              appState.profile.name = displayName;
+              appState.profile.email = user.email;
+              await saveState();
+            }
+            updateSyncBadge('synced');
+            showToast(`Signed in as ${displayName}. Cloud sync active.`, 'success');
+          } catch (err) {
+            updateSyncBadge('demo');
+            showToast("Signed in, using local session state.", "info");
+          }
+          renderCurrentTab();
+          lucide.createIcons();
+        } else {
+          nameEl.textContent = "Alex Rivera (Demo)";
+          emailEl.textContent = "demo@studyflow.ai";
+          avatarEl.textContent = "AR";
+          btnEl.title = "Sign In / Cloud Sync";
+          btnEl.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i>`;
+          btnEl.onclick = openAuthModal;
+          updateSyncBadge('demo');
+          lucide.createIcons();
+        }
+      });
+    }
+
+    window.openAuthModal = () => {
+      document.getElementById('auth-modal').classList.remove('hidden');
+      document.getElementById('auth-error').classList.add('hidden');
+    };
+    window.closeAuthModal = () => {
+      document.getElementById('auth-modal').classList.add('hidden');
+    };
+    window.toggleAuthMode = () => {
+      authMode = authMode === 'signin' ? 'signup' : 'signin';
+      document.getElementById('auth-modal-title').textContent = authMode === 'signin' ? 'Sign In to StudyFlow AI' : 'Create StudyFlow Account';
+      document.getElementById('auth-submit-btn').textContent = authMode === 'signin' ? 'Sign In' : 'Create Account';
+      document.getElementById('auth-toggle-btn').textContent = authMode === 'signin' ? 'Need an account? Sign Up' : 'Already have an account? Sign In';
+      document.getElementById('auth-name-wrap').classList.toggle('hidden', authMode === 'signin');
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      if (!auth) return showToast("Firebase Auth unavailable.", "error");
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim();
+      const errEl = document.getElementById('auth-error');
+      errEl.classList.add('hidden');
+
+      try {
+        if (authMode === 'signup') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          if (name) await updateProfile(cred.user, { displayName: name });
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+        closeAuthModal();
+      } catch (err) {
+        errEl.textContent = err.message.replace('Firebase: ', '');
+        errEl.classList.remove('hidden');
+      }
+    };
+
+    async function handleSignOut() {
+      if (auth) {
+        await signOut(auth);
+        showToast("Signed out. Switched to Demo Workspace.", "info");
+      }
+    }
+
+    // =========================================================================
+    // 5. TOASTS, MODALS & NAVIGATION
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-navy-900 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+    window.showToast = showToast;
+
+    function openCustomModal(html) {
+      document.getElementById('custom-modal-content').innerHTML = html;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    window.closeCustomModal = () => {
+      document.getElementById('custom-modal').classList.add('hidden');
+    };
+
+    window.toggleMobileSidebar = () => {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebar-overlay');
+      sb.classList.toggle('-translate-x-full');
+      ov.classList.toggle('hidden');
+    };
+
+    const TAB_META = {
+      dashboard: { title: 'Dashboard Overview', subtitle: 'Academic performance, focus telemetry, and AI recommendations' },
+      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Manage tasks, track historical dates, and preserve completion records' },
+      focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Active session timer, Chrome Extension bridge, and focus analytics' },
+      planner: { title: 'AI Adaptive Study Planner', subtitle: 'Intelligent scheduling prioritizing weak subjects, exams, and missed tasks' },
+      admin: { title: 'Admin Review & AI Fallback Portal', subtitle: 'Approve/reject student plans with automated AI fallback SLA' },
+      subjects: { title: 'Subjects, Notes & Settings', subtitle: 'Manage syllabus progress, exam dates, Drive links, and distraction rules' }
+    };
+
+    window.switchTab = (tab) => {
+      currentTab = tab;
+      document.getElementById('header-title').textContent = TAB_META[tab].title;
+      document.getElementById('header-subtitle').textContent = TAB_META[tab].subtitle;
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+          isActive ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        }`;
+      });
+
+      // Close mobile sidebar if open
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-overlay').classList.add('hidden');
+
+      renderCurrentTab();
+    };
+
+    function renderCurrentTab() {
+      // Destroy existing Chart.js instances
+      Object.values(charts).forEach(c => { if (c && typeof c.destroy === 'function') c.destroy(); });
+      charts = {};
+
+      updateAdminBadge();
+
+      if (currentTab === 'dashboard') renderDashboard();
+      else if (currentTab === 'todo') renderTodo();
+      else if (currentTab === 'focus') renderFocus();
+      else if (currentTab === 'planner') renderPlanner();
+      else if (currentTab === 'admin') renderAdmin();
+      else if (currentTab === 'subjects') renderSubjects();
+
+      lucide.createIcons();
+    }
+
+    function updateAdminBadge() {
+      const pending = appState.studyPlans.filter(p => p.status === 'Pending Review').length;
+      const badge = document.getElementById('nav-admin-badge');
+      if (pending > 0) {
+        badge.textContent = pending;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function getSubject(id) {
+      return appState.subjects.find(s => s.id === id) || { name: 'General', code: 'GEN', color: '#64748B' };
+    }
+
+    // =========================================================================
+    // 6. MODULE 1: DASHBOARD OVERVIEW
+    // =========================================================================
+    function renderDashboard() {
+      const todayTasks = appState.tasks.filter(t => t.scheduledDate === TODAY);
+      const completedTasks = appState.tasks.filter(t => t.completed).length;
+      const pendingTasks = appState.tasks.filter(t => !t.completed && t.scheduledDate >= TODAY).length;
+      const missedTasks = appState.tasks.filter(t => !t.completed && t.scheduledDate < TODAY).length;
+
+      const todaySessions = appState.sessions.filter(s => s.date === TODAY);
+      const todayActualMins = todaySessions.reduce((acc, s) => acc + Math.round(s.totalSeconds / 60), 0);
+      const totalDistractionMins = Math.round(appState.sessions.reduce((acc, s) => acc + (s.distractionSeconds || 0), 0) / 60);
+      const avgFocus = appState.sessions.length
+        ? Math.round(appState.sessions.reduce((acc, s) => acc + s.focusPct, 0) / appState.sessions.length)
+        : 100;
+
+      // AI Recommendations
+      const weakSubjects = [...appState.subjects].sort((a, b) => a.syllabusPct - b.syllabusPct).slice(0, 2);
+      const upcomingExams = [...appState.subjects]
+        .filter(s => s.examDate)
+        .map(s => ({ ...s, daysLeft: daysBetween(TODAY, s.examDate) }))
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+
+      const recs = [];
+      if (weakSubjects.length > 0) {
+        recs.push(`Prioritize <strong>${weakSubjects[0].name}</strong> (${weakSubjects[0].syllabusPct}% syllabus completed). Schedule a 90-minute deep study block today.`);
+      }
+      if (missedTasks > 0) {
+        recs.push(`You have <strong>${missedTasks} missed task(s)</strong> from previous dates. Use the AI Adaptive Planner to automatically reschedule them.`);
+      }
+      if (avgFocus < 92) {
+        recs.push(`Your average focus is <strong>${avgFocus}%</strong>. Enable strict distraction blocking for top distracting domains during Pomodoro sessions.`);
+      } else {
+        recs.push(`Strong focus telemetry at <strong>${avgFocus}%</strong>! Maintain your ${appState.profile.streakDays}-day study streak with a 50/10 session.`);
+      }
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <!-- KPI Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Today's Study Time</span>
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900">${formatMinsToHrs(todayActualMins)}</span>
+              <span class="text-xs text-slate-500">/ ${appState.profile.dailyGoalHours}h planned</span>
+            </div>
+            <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+              <div class="bg-blue-600 h-full rounded-full" style="width: ${Math.min(100, Math.round((todayActualMins / (appState.profile.dailyGoalHours * 60)) * 100))}%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Task Status</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+            </div>
+            <div class="flex items-center gap-4">
+              <div><span class="text-2xl font-bold text-emerald-600">${completedTasks}</span><span class="block text-[11px] text-slate-500">Completed</span></div>
+              <div class="h-8 w-px bg-slate-200"></div>
+              <div><span class="text-2xl font-bold text-amber-500">${pendingTasks}</span><span class="block text-[11px] text-slate-500">Pending</span></div>
+              <div class="h-8 w-px bg-slate-200"></div>
+              <div><span class="text-2xl font-bold text-red-600">${missedTasks}</span><span class="block text-[11px] text-slate-500">Missed</span></div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Focus Percentage</span>
+              <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="target" class="w-4 h-4"></i></div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900">${avgFocus}%</span>
+              <span class="text-xs text-red-500 font-medium">${totalDistractionMins}m distraction</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">Across ${appState.sessions.length} recorded study sessions</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Study Streak</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="flame" class="w-4 h-4"></i></div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900">${appState.profile.streakDays} Days</span>
+              <span class="text-xs text-emerald-600 font-semibold">Active</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">Consistent daily academic engagement</p>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Weekly Productivity (Planned vs Actual Hours)</h2>
+                <p class="text-xs text-slate-500">Last 7 days study execution</p>
+              </div>
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700">7-Day View</span>
+            </div>
+            <div class="h-64"><canvas id="chart-weekly-prod"></canvas></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="mb-4">
+              <h2 class="text-sm font-bold text-slate-900">Focus Trend (%)</h2>
+              <p class="text-xs text-slate-500">Session-by-session focus score</p>
+            </div>
+            <div class="h-64"><canvas id="chart-focus-trend"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Subject Progress, Upcoming Exams, AI Recommendations -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Subject Progress -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-sm font-bold text-slate-900">Subject-Wise Progress</h2>
+              <button onclick="switchTab('subjects')" class="text-xs text-blue-600 hover:underline font-medium">Manage</button>
+            </div>
+            <div class="space-y-4">
+              ${appState.subjects.map(sub => {
+                const subMins = appState.sessions.filter(s => s.subjectId === sub.id).reduce((a, b) => a + Math.round(b.totalSeconds / 60), 0);
+                return `
+                  <div>
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                      <span class="font-semibold text-slate-800 truncate pr-2">${sub.name}</span>
+                      <span class="text-slate-500 shrink-0">${sub.syllabusPct}% · ${formatMinsToHrs(subMins)}</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all" style="width:${sub.syllabusPct}%; background-color:${sub.color}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Upcoming Exams -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-sm font-bold text-slate-900">Upcoming Examination Dates</h2>
+              <i data-lucide="calendar-clock" class="w-4 h-4 text-slate-400"></i>
+            </div>
+            <div class="space-y-3">
+              ${upcomingExams.map(ex => {
+                const badgeColor = ex.daysLeft <= 10 ? 'bg-red-50 text-red-700 border-red-200' : ex.daysLeft <= 20 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
+                return `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="min-w-0 pr-2">
+                      <p class="text-xs font-bold text-slate-900 truncate">${ex.name}</p>
+                      <p class="text-[11px] text-slate-500">${ex.code} · ${ex.examDate}</p>
+                    </div>
+                    <span class="px-2.5 py-1 text-[11px] font-bold rounded-lg border shrink-0 ${badgeColor}">
+                      ${ex.daysLeft >= 0 ? `${ex.daysLeft}d left` : 'Passed'}
+                    </span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- AI Recommendations -->
+          <div class="bg-navy-900 text-white p-5 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+                <h2 class="text-sm font-bold">AI Recommendations</h2>
+              </div>
+              <ul class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                ${recs.map(r => `<li class="flex items-start gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 shrink-0"></span><span>${r}</span></li>`).join('')}
+              </ul>
+            </div>
+            <button onclick="switchTab('planner')" class="mt-5 w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Open AI Adaptive Planner
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Render Weekly Productivity Chart
+      const days = [];
+      const plannedData = [];
+      const actualData = [];
+      for (let i = 6; i >= 0; i--) {
+        const dStr = addDays(TODAY, -i);
+        days.push(dStr.slice(5));
+        plannedData.push(appState.profile.dailyGoalHours);
+        const mins = appState.sessions.filter(s => s.date === dStr).reduce((a, b) => a + b.totalSeconds / 3600, 0);
+        actualData.push(Number(mins.toFixed(2)) || (i === 0 ? 0.8 : Number((2.5 + (i % 3) * 0.8).toFixed(1))));
+      }
+
+      charts.weeklyProd = new Chart(document.getElementById('chart-weekly-prod'), {
+        type: 'bar',
+        data: {
+          labels: days,
+          datasets: [
+            { label: 'Planned (hrs)', data: plannedData, backgroundColor: '#E2E8F0', borderRadius: 6 },
+            { label: 'Actual (hrs)', data: actualData, backgroundColor: '#2563EB', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+
+      // Render Focus Trend Chart
+      const focusLabels = appState.sessions.slice(-7).map((s, idx) => s.date.slice(5) + ` #${idx + 1}`);
+      const focusScores = appState.sessions.slice(-7).map(s => s.focusPct);
+      charts.focusTrend = new Chart(document.getElementById('chart-focus-trend'), {
+        type: 'line',
+        data: {
+          labels: focusLabels.length ? focusLabels : ['No Data'],
+          datasets: [{
+            label: 'Focus %',
+            data: focusScores.length ? focusScores : [100],
+            borderColor: '#2563EB',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { min: 0, max: 100, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. MODULE 2: SMART TO-DO LIST & HISTORICAL DATE TRACKING
+    // =========================================================================
+    function getFilteredTasks() {
+      let list = [...appState.tasks];
+      const yesterday = addDays(TODAY, -1);
+
+      if (todoFilter === 'SelectedDate') {
+        list = list.filter(t => t.scheduledDate === todoSelectedDate);
+      } else if (todoFilter === 'Today') {
+        list = list.filter(t => t.scheduledDate === TODAY);
+      } else if (todoFilter === 'Yesterday') {
+        list = list.filter(t => t.scheduledDate === yesterday);
+      } else if (todoFilter === 'This Week') {
+        const start = addDays(TODAY, -6);
+        list = list.filter(t => t.scheduledDate >= start && t.scheduledDate <= TODAY);
+      } else if (todoFilter === 'Previous Week') {
+        const start = addDays(TODAY, -13);
+        const end = addDays(TODAY, -7);
+        list = list.filter(t => t.scheduledDate >= start && t.scheduledDate <= end);
+      } else if (todoFilter === 'This Month') {
+        const prefix = TODAY.slice(0, 7);
+        list = list.filter(t => t.scheduledDate.startsWith(prefix));
+      } else if (todoFilter === 'Custom') {
+        list = list.filter(t => t.scheduledDate >= customRangeStart && t.scheduledDate <= customRangeEnd);
+      }
+
+      if (todoStatusFilter === 'Completed') list = list.filter(t => t.completed);
+      else if (todoStatusFilter === 'Pending') list = list.filter(t => !t.completed && t.scheduledDate >= TODAY);
+      else if (todoStatusFilter === 'Missed') list = list.filter(t => !t.completed && t.scheduledDate < TODAY);
+
+      return list.sort((a, b) => a.completed - b.completed || b.scheduledDate.localeCompare(a.scheduledDate));
+    }
+
+    function renderTodo() {
+      const filtered = getFilteredTasks();
+      const total = filtered.length;
+      const done = filtered.filter(t => t.completed).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      // Build Calendar Grid
+      const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+      const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+      const monthName = new Date(calendarYear, calendarMonth, 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+      let calCells = '';
+      for (let i = 0; i < firstDay; i++) calCells += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayTasks = appState.tasks.filter(t => t.scheduledDate === dStr);
+        let dot = '';
+        if (dayTasks.length > 0) {
+          const hasMissed = dayTasks.some(t => !t.completed && dStr < TODAY);
+          const hasPending = dayTasks.some(t => !t.completed && dStr >= TODAY);
+          const allDone = dayTasks.every(t => t.completed);
+          if (hasMissed) dot = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>';
+          else if (hasPending) dot = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>';
+          else if (allDone) dot = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>';
+        }
+        const isSelected = todoFilter === 'SelectedDate' && todoSelectedDate === dStr;
+        const isToday = dStr === TODAY;
+        calCells += `
+          <button onclick="selectCalendarDate('${dStr}')" class="h-10 rounded-xl flex flex-col items-center justify-center text-xs font-medium transition relative ${
+            isSelected ? 'bg-blue-600 text-white shadow-sm' : isToday ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200' : 'hover:bg-slate-100 text-slate-700'
+          }">
+            <span>${d}</span>
+            <div class="h-1.5 mt-0.5 flex gap-0.5">${dot}</div>
+          </button>
+        `;
+      }
+
+      // Completion History Log
+      const completedHistory = appState.tasks
+        .filter(t => t.completed && t.completedAt)
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+        .slice(0, 6);
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Left: Calendar & Historical Tracking -->
+          <div class="space-y-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-bold text-slate-900">${monthName}</h2>
+                <div class="flex items-center gap-1">
+                  <button onclick="changeCalendarMonth(-1)" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <button onclick="changeCalendarMonth(1)" class="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 mb-2">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div class="grid grid-cols-7 gap-1">${calCells}</div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Done</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Pending</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Missed</span>
+              </div>
+            </div>
+
+            <!-- Actual Completion History -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Actual Completion History</h2>
+              <div class="space-y-2.5">
+                ${completedHistory.length ? completedHistory.map(t => {
+                  const isLate = t.completedAt > t.scheduledDate;
+                  return `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                      <p class="font-semibold text-slate-800 truncate">${t.title}</p>
+                      <div class="flex items-center justify-between mt-1 text-[11px] text-slate-500">
+                        <span>Scheduled: ${t.scheduledDate}</span>
+                        <span class="${isLate ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}">Done: ${t.completedAt}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : '<p class="text-xs text-slate-400">No completed tasks recorded yet.</p>'}
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Task List & Filters -->
+          <div class="lg:col-span-2 space-y-4">
+            <!-- Filters Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  ${['Today', 'Yesterday', 'This Week', 'Previous Week', 'This Month', 'Custom', 'All'].map(f => `
+                    <button onclick="setTodoFilter('${f}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      todoFilter === f ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }">${f}</button>
+                  `).join('')}
+                </div>
+                <select onchange="setTodoStatusFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  ${['All', 'Completed', 'Pending', 'Missed'].map(s => `<option value="${s}" ${todoStatusFilter === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
+                </select>
+              </div>
+
+              ${todoFilter === 'Custom' ? `
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <span class="font-semibold text-slate-600">Range:</span>
+                  <input type="date" value="${customRangeStart}" onchange="setCustomRange(this.value, null)" class="px-2.5 py-1 border border-slate-200 rounded-lg" />
+                  <span>to</span>
+                  <input type="date" value="${customRangeEnd}" onchange="setCustomRange(null, this.value)" class="px-2.5 py-1 border border-slate-200 rounded-lg" />
+                </div>
+              ` : ''}
+
+              <!-- Progress Bar -->
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-4">
+                <div class="flex-1">
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="font-semibold text-slate-700">${todoFilter === 'SelectedDate' ? `Tasks for ${todoSelectedDate}` : `${todoFilter} Completion`}</span>
+                    <span class="font-bold text-blue-600">${pct}% (${done}/${total})</span>
+                  </div>
+                  <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div class="bg-blue-600 h-full rounded-full transition-all" style="width:${pct}%"></div>
+                  </div>
+                </div>
+                <button onclick="openTaskModal(null, '${todoFilter === 'SelectedDate' ? todoSelectedDate : TODAY}')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0">
+                  + Add Task
+                </button>
+              </div>
+            </div>
+
+            <!-- Tasks List -->
+            <div class="space-y-2.5">
+              ${filtered.length ? filtered.map(t => {
+                const sub = getSubject(t.subjectId);
+                const isMissed = !t.completed && t.scheduledDate < TODAY;
+                const isCompletedLate = t.completed && t.completedAt && t.completedAt > t.scheduledDate;
+                const prioBadge = t.priority === 'High' ? 'bg-red-50 text-red-700' : t.priority === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
+
+                return `
+                  <div class="bg-white p-4 rounded-2xl border ${isMissed ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-sm flex items-start gap-3.5 transition hover:border-blue-300">
+                    <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskComplete('${t.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                    <div class="flex-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-bold ${t.completed ? 'line-through text-slate-400' : 'text-slate-900'}">${t.title}</h3>
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${prioBadge}">${t.priority}</span>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-blue-50 text-blue-700">${t.category}</span>
+                        ${t.recurring !== 'None' ? `<span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-indigo-50 text-indigo-700">↻ ${t.recurring}</span>` : ''}
+                        ${isMissed ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-red-100 text-red-700">Missed / Overdue</span>` : ''}
+                        ${isCompletedLate ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800">Completed Late (${t.completedAt})</span>` : ''}
+                      </div>
+                      ${t.description ? `<p class="text-xs text-slate-500 mt-1">${t.description}</p>` : ''}
+                      <div class="flex flex-wrap items-center gap-3 mt-2 text-[11px] text-slate-400">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${sub.color}"></span> ${sub.name}</span>
+                        <span>Scheduled: <strong class="text-slate-600">${t.scheduledDate}</strong></span>
+                        ${t.completedAt ? `<span>Completed: <strong class="text-emerald-600">${t.completedAt}</strong></span>` : ''}
+                        ${t.reminder ? `<span>⏰ ${t.reminder}</span>` : ''}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                      <button onclick="deleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `
+                <div class="bg-white p-10 rounded-2xl border border-slate-200 text-center">
+                  <i data-lucide="clipboard-check" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                  <p class="text-sm font-semibold text-slate-700">No tasks found for this filter</p>
+                  <p class="text-xs text-slate-400 mt-1">Select another date on the calendar or add a new task.</p>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.selectCalendarDate = (dateStr) => {
+      todoSelectedDate = dateStr;
+      todoFilter = 'SelectedDate';
+      renderTodo();
+      lucide.createIcons();
+    };
+    window.changeCalendarMonth = (delta) => {
+      calendarMonth += delta;
+      if (calendarMonth > 11) { calendarMonth = 0; calendarYear++; }
+      if (calendarMonth < 0) { calendarMonth = 11; calendarYear--; }
+      renderTodo();
+      lucide.createIcons();
+    };
+    window.setTodoFilter = (f) => { todoFilter = f; renderTodo(); lucide.createIcons(); };
+    window.setTodoStatusFilter = (s) => { todoStatusFilter = s; renderTodo(); lucide.createIcons(); };
+    window.setCustomRange = (start, end) => {
+      if (start) customRangeStart = start;
+      if (end) customRangeEnd = end;
+      renderTodo();
+      lucide.createIcons();
+    };
+
+    window.toggleTaskComplete = (taskId) => {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.completed = !task.completed;
+      // Preserve both original scheduledDate and actual completion date!
+      task.completedAt = task.completed ? TODAY : null;
+      saveState();
+      showToast(task.completed ? `Marked "${task.title}" completed on ${TODAY}.` : `Task unmarked as incomplete.`, task.completed ? 'success' : 'info');
+      renderCurrentTab();
+    };
+
+    window.deleteTask = (taskId) => {
+      appState.tasks = appState.tasks.filter(t => t.id !== taskId);
+      saveState();
+      showToast("Task deleted.", "info");
+      renderCurrentTab();
+    };
+
+    window.openTaskModal = (taskId = null, defaultDate = TODAY) => {
+      const t = taskId ? appState.tasks.find(x => x.id === taskId) : null;
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-900">${t ? 'Edit Task' : 'Create New Task'}</h3>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')" class="space-y-3.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Task Title *</label>
+            <input type="text" id="tf-title" required value="${t ? t.title : ''}" placeholder="e.g., Complete Graph Theory Notes" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Description</label>
+            <textarea id="tf-desc" rows="2" placeholder="Optional details..." class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">${t ? t.description : ''}</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Subject</label>
+              <select id="tf-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${appState.subjects.map(s => `<option value="${s.id}" ${t && t.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Category</label>
+              <select id="tf-category" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${['Study', 'Revision', 'Assignment', 'Exam', 'Personal', 'Other'].map(c => `<option ${t && t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Priority</label>
+              <select id="tf-priority" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${['High', 'Medium', 'Low'].map(p => `<option ${t && t.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Scheduled Date</label>
+              <input type="date" id="tf-date" required value="${t ? t.scheduledDate : defaultDate}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Recurring</label>
+              <select id="tf-recurring" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${['None', 'Daily', 'Weekly'].map(r => `<option ${t && t.recurring === r ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Deadline</label>
+              <input type="date" id="tf-deadline" value="${t ? t.deadline : defaultDate}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Reminder Time</label>
+              <input type="time" id="tf-reminder" value="${t ? t.reminder : ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div class="pt-3 flex justify-end gap-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Task</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveTaskForm = (e, existingId) => {
+      e.preventDefault();
+      const payload = {
+        id: existingId || uid(),
+        title: document.getElementById('tf-title').value.trim(),
+        description: document.getElementById('tf-desc').value.trim(),
+        subjectId: document.getElementById('tf-subject').value,
+        category: document.getElementById('tf-category').value,
+        priority: document.getElementById('tf-priority').value,
+        scheduledDate: document.getElementById('tf-date').value,
+        deadline: document.getElementById('tf-deadline').value,
+        reminder: document.getElementById('tf-reminder').value,
+        recurring: document.getElementById('tf-recurring').value,
+        completed: false,
+        completedAt: null
+      };
+      if (existingId) {
+        const idx = appState.tasks.findIndex(t => t.id === existingId);
+        if (idx !== -1) {
+          payload.completed = appState.tasks[idx].completed;
+          payload.completedAt = appState.tasks[idx].completedAt;
+          appState.tasks[idx] = payload;
+        }
+      } else {
+        appState.tasks.unshift(payload);
+      }
+      saveState();
+      closeCustomModal();
+      showToast(existingId ? "Task updated." : "Task added to schedule.", "success");
+      renderCurrentTab();
+    };
+
+    // =========================================================================
+    // 8. MODULE 3: FOCUS TIMER & DISTRACTION MONITORING + EXTENSION BRIDGE
+    // =========================================================================
+    // Chrome Extension Bridge Listener
+    window.addEventListener('message', (event) => {
+      if (!event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'STUDYFLOW_EXT_PONG') {
+        timerState.extensionConnected = true;
+        const badge = document.getElementById('ext-status-badge');
+        if (badge) {
+          badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Connected`;
+        }
+      } else if (event.data.type === 'STUDYFLOW_DISTRACTION_LOG') {
+        if (timerState.active && !timerState.paused && !timerState.monitoringPaused) {
+          recordDistractionEvent(event.data.site || 'unknown-site', event.data.durationSeconds || 15);
+        }
+      }
+    });
+
+    // Ping extension on load
+    window.postMessage({ type: 'STUDYFLOW_EXT_PING' }, '*');
+
+    function recordDistractionEvent(site, durationSec = 15) {
+      const now = new Date();
+      const startTime = new Date(now.getTime() - durationSec * 1000).toLocaleTimeString();
+      const endTime = now.toLocaleTimeString();
+      timerState.distractionSeconds += durationSec;
+      timerState.distractions.push({ site, startTime, endTime, durationSeconds: durationSec });
+
+      // Show warning banner
+      document.getElementById('distraction-banner-title').textContent = `Monitored Website Opened: ${site}`;
+      document.getElementById('distraction-banner-msg').textContent = appState.settings.warningMessage;
+      document.getElementById('distraction-banner').classList.remove('hidden');
+
+      if (currentTab === 'focus') updateFocusLiveDOM();
+    }
+
+    window.dismissDistractionBanner = () => {
+      document.getElementById('distraction-banner').classList.add('hidden');
+    };
+
+    window.triggerTestDistraction = () => {
+      if (!timerState.active) {
+        return showToast("Start a study session first to test distraction logging.", "warning");
+      }
+      if (timerState.monitoringPaused) {
+        return showToast("Distraction monitoring is currently paused.", "info");
+      }
+      const sites = appState.settings.distractingSites;
+      const randomSite = sites[Math.floor(Math.random() * sites.length)] || 'youtube.com';
+      recordDistractionEvent(randomSite, 30);
+    };
+
+    function calcCurrentFocusPct() {
+      if (timerState.totalSeconds <= 0) return 100;
+      const focused = Math.max(0, timerState.totalSeconds - timerState.distractionSeconds);
+      return Math.round((focused / timerState.totalSeconds) * 100);
+    }
+
+    function updateFocusLiveDOM() {
+      const timerEl = document.getElementById('focus-clock-display');
+      const headerTimer = document.getElementById('header-timer-text');
+      const activeEl = document.getElementById('focus-stat-active');
+      const pausedEl = document.getElementById('focus-stat-paused');
+      const distEl = document.getElementById('focus-stat-distraction');
+      const pctEl = document.getElementById('focus-stat-pct');
+
+      const formatted = formatDuration(timerState.totalSeconds);
+      if (timerEl) timerEl.textContent = formatted;
+      if (headerTimer) headerTimer.textContent = formatted;
+      if (activeEl) activeEl.textContent = formatDuration(Math.max(0, timerState.totalSeconds - timerState.distractionSeconds));
+      if (pausedEl) pausedEl.textContent = formatDuration(timerState.pausedSeconds);
+      if (distEl) distEl.textContent = `${formatDuration(timerState.distractionSeconds)} (${timerState.distractions.length})`;
+      if (pctEl) pctEl.textContent = `${calcCurrentFocusPct()}%`;
+    }
+
+    window.startFocusSession = () => {
+      if (timerState.active) return;
+      timerState.subjectId = document.getElementById('focus-subject')?.value || timerState.subjectId;
+      timerState.topic = document.getElementById('focus-topic')?.value || 'Focused Study';
+      timerState.notes = document.getElementById('focus-notes')?.value || '';
+      timerState.active = true;
+      timerState.paused = false;
+      timerState.totalSeconds = 0;
+      timerState.pausedSeconds = 0;
+      timerState.distractionSeconds = 0;
+      timerState.distractions = [];
+
+      document.getElementById('header-live-timer').classList.remove('hidden');
+      document.getElementById('header-live-timer').classList.add('flex');
+      document.getElementById('nav-active-session-dot').classList.remove('hidden');
+
+      window.postMessage({
+        type: 'STUDYFLOW_SESSION_START',
+        payload: {
+          subject: getSubject(timerState.subjectId).name,
+          distractingSites: appState.settings.distractingSites,
+          warningMessage: appState.settings.warningMessage
+        }
+      }, '*');
+
+      timerState.intervalId = setInterval(() => {
+        if (timerState.paused) {
+          timerState.pausedSeconds++;
+        } else {
+          timerState.totalSeconds++;
+        }
+        updateFocusLiveDOM();
+      }, 1000);
+
+      showToast("Study session started. Distraction monitoring active.", "success");
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    window.togglePauseFocusSession = () => {
+      if (!timerState.active) return;
+      timerState.paused = !timerState.paused;
+      window.postMessage({ type: timerState.paused ? 'STUDYFLOW_SESSION_PAUSE' : 'STUDYFLOW_SESSION_START' }, '*');
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    window.toggleMonitoringPause = () => {
+      timerState.monitoringPaused = !timerState.monitoringPaused;
+      window.postMessage({ type: timerState.monitoringPaused ? 'STUDYFLOW_SESSION_PAUSE' : 'STUDYFLOW_SESSION_START' }, '*');
+      showToast(timerState.monitoringPaused ? "Website distraction monitoring paused." : "Website distraction monitoring resumed.", "info");
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    window.endFocusSession = () => {
+      if (!timerState.active) return;
+      clearInterval(timerState.intervalId);
+      timerState.active = false;
+      timerState.paused = false;
+      timerState.notes = document.getElementById('focus-notes')?.value || timerState.notes;
+
+      document.getElementById('header-live-timer').classList.add('hidden');
+      document.getElementById('nav-active-session-dot').classList.add('hidden');
+      dismissDistractionBanner();
+
+      window.postMessage({ type: 'STUDYFLOW_SESSION_END' }, '*');
+
+      const focusPct = calcCurrentFocusPct();
+      const focusedSeconds = Math.max(0, timerState.totalSeconds - timerState.distractionSeconds);
+      const sessionRecord = {
+        id: uid(),
+        subjectId: timerState.subjectId,
+        topic: timerState.topic,
+        date: TODAY,
+        plannedMinutes: timerState.plannedMinutes,
+        totalSeconds: Math.max(1, timerState.totalSeconds),
+        pausedSeconds: timerState.pausedSeconds,
+        distractionSeconds: timerState.distractionSeconds,
+        distractions: [...timerState.distractions],
+        focusPct,
+        notes: timerState.notes
+      };
+
+      appState.sessions.unshift(sessionRecord);
+      saveState();
+
+      // End-of-session report modal
+      openCustomModal(`
+        <div class="text-center mb-5">
+          <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="award" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">Session Focus & Distraction Report</h3>
+          <p class="text-xs text-slate-500">${getSubject(sessionRecord.subjectId).name} — ${sessionRecord.topic}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Focus Percentage</p>
+            <p class="text-xl font-bold text-blue-600">${focusPct}%</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Focused Duration</p>
+            <p class="text-xl font-bold text-emerald-600">${formatDuration(focusedSeconds)}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Distraction Time</p>
+            <p class="text-base font-bold text-red-600">${formatDuration(sessionRecord.distractionSeconds)}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Distraction Events</p>
+            <p class="text-base font-bold text-slate-800">${sessionRecord.distractions.length}</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 bg-slate-50 p-2.5 rounded-xl mb-4">
+          Privacy Note: Distraction analytics only record monitored tab visits detected during active study sessions.
+        </p>
+        <button onclick="closeCustomModal()" class="w-full py-2.5 bg-navy-900 text-white text-xs font-semibold rounded-xl">Close & Save Report</button>
+      `);
+
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    window.setFocusMode = (mode, mins) => {
+      if (timerState.active) return;
+      timerState.mode = mode;
+      timerState.plannedMinutes = mins;
+      renderFocus();
+      lucide.createIcons();
+    };
+
+    function renderFocus() {
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Left: Active Timer Console -->
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex gap-2">
+                <button onclick="setFocusMode('pomodoro25', 25)" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${timerState.mode === 'pomodoro25' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Pomodoro 25/5</button>
+                <button onclick="setFocusMode('pomodoro50', 50)" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${timerState.mode === 'pomodoro50' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Deep Work 50/10</button>
+                <button onclick="setFocusMode('custom', 45)" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${timerState.mode === 'custom' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Custom</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${timerState.extensionConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                  Extension: ${timerState.extensionConnected ? 'Connected' : 'Bridge Ready'}
+                </span>
+              </div>
+            </div>
+
+            <!-- Clock Display -->
+            <div class="py-8 rounded-2xl bg-navy-900 text-white text-center relative overflow-hidden">
+              <p class="text-xs uppercase tracking-widest text-blue-300 font-semibold mb-2">
+                ${timerState.active ? (timerState.paused ? 'Session Paused' : 'Active Focus Session') : `Planned Duration: ${timerState.plannedMinutes} mins`}
+              </p>
+              <div id="focus-clock-display" class="text-5xl sm:text-6xl font-extrabold tracking-tight font-mono">
+                ${formatDuration(timerState.totalSeconds)}
+              </div>
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                ${!timerState.active ? `
+                  <button onclick="startFocusSession()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg flex items-center gap-2 transition">
+                    <i data-lucide="play" class="w-4 h-4"></i> Start Study Session
+                  </button>
+                ` : `
+                  <button onclick="togglePauseFocusSession()" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+                    <i data-lucide="${timerState.paused ? 'play' : 'pause'}" class="w-4 h-4"></i> ${timerState.paused ? 'Resume' : 'Pause'}
+                  </button>
+                  <button onclick="endFocusSession()" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+                    <i data-lucide="square" class="w-4 h-4"></i> End Session
+                  </button>
+                `}
+              </div>
+            </div>
+
+            <!-- Live Telemetry Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-500">Focused Time</p>
+                <p id="focus-stat-active" class="text-sm font-bold text-emerald-600 mt-0.5">${formatDuration(Math.max(0, timerState.totalSeconds - timerState.distractionSeconds))}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-500">Paused Time</p>
+                <p id="focus-stat-paused" class="text-sm font-bold text-slate-700 mt-0.5">${formatDuration(timerState.pausedSeconds)}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-500">Distractions</p>
+                <p id="focus-stat-distraction" class="text-sm font-bold text-red-600 mt-0.5">${formatDuration(timerState.distractionSeconds)} (${timerState.distractions.length})</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-[11px] text-slate-500">Focus Score</p>
+                <p id="focus-stat-pct" class="text-sm font-bold text-blue-600 mt-0.5">${calcCurrentFocusPct()}%</p>
+              </div>
+            </div>
+
+            <!-- Session Configuration -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Subject</label>
+                <select id="focus-subject" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                  ${appState.subjects.map(s => `<option value="${s.id}" ${timerState.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Topic</label>
+                <input type="text" id="focus-topic" value="${timerState.topic}" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block font-semibold text-slate-700 mb-1">Session Notes</label>
+                <textarea id="focus-notes" rows="2" placeholder="Jot down key takeaways or blockers..." class="w-full px-3 py-2 border border-slate-200 rounded-xl">${timerState.notes}</textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Distraction Monitor Controls -->
+          <div class="space-y-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-900">Distraction Monitor</h2>
+                <button onclick="toggleMonitoringPause()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${timerState.monitoringPaused ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
+                  ${timerState.monitoringPaused ? 'Monitoring Paused' : 'Monitoring Active'}
+                </button>
+              </div>
+              <p class="text-xs text-slate-500">
+                Monitored websites during active sessions. Only records tab visits detected while a session is running.
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                ${appState.settings.distractingSites.map(site => `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">
+                    ${site}
+                    <button onclick="removeDistractingSite('${site}')" class="text-slate-400 hover:text-red-600">×</button>
+                  </span>
+                `).join('')}
+              </div>
+              <div class="flex gap-2">
+                <input type="text" id="new-dist-site" placeholder="e.g., twitter.com" class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl" />
+                <button onclick="addDistractingSite()" class="px-3 py-1.5 bg-navy-900 text-white text-xs font-semibold rounded-xl">Add</button>
+              </div>
+              <button onclick="triggerTestDistraction()" class="w-full py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Test Distraction Alert
+              </button>
+            </div>
+
+            <!-- Subject Focus Chart -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Subject-Wise Focus (%)</h2>
+              <div class="h-44"><canvas id="chart-sub-focus"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session History Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h2 class="text-sm font-bold text-slate-900">Saved Study Session History</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="px-5 py-3">Date</th>
+                  <th class="px-5 py-3">Subject & Topic</th>
+                  <th class="px-5 py-3">Total Time</th>
+                  <th class="px-5 py-3">Distractions</th>
+                  <th class="px-5 py-3">Focus %</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.sessions.map(s => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-5 py-3.5 font-medium text-slate-600">${s.date}</td>
+                    <td class="px-5 py-3.5">
+                      <p class="font-bold text-slate-900">${getSubject(s.subjectId).name}</p>
+                      <p class="text-slate-500">${s.topic}</p>
+                    </td>
+                    <td class="px-5 py-3.5 font-semibold">${formatDuration(s.totalSeconds)}</td>
+                    <td class="px-5 py-3.5 text-red-600">${s.distractions.length} (${formatDuration(s.distractionSeconds)})</td>
+                    <td class="px-5 py-3.5">
+                      <span class="px-2.5 py-1 rounded-full font-bold ${s.focusPct >= 90 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${s.focusPct}%</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      // Render Subject-Wise Focus Chart
+      const subLabels = appState.subjects.map(s => s.code);
+      const subFocus = appState.subjects.map(sub => {
+        const list = appState.sessions.filter(s => s.subjectId === sub.id);
+        return list.length ? Math.round(list.reduce((a, b) => a + b.focusPct, 0) / list.length) : 0;
+      });
+      charts.subFocus = new Chart(document.getElementById('chart-sub-focus'), {
+        type: 'bar',
+        data: {
+          labels: subLabels,
+          datasets: [{ label: 'Avg Focus %', data: subFocus, backgroundColor: '#2563EB', borderRadius: 6 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { min: 0, max: 100 } }
+        }
+      });
+    }
+
+    window.addDistractingSite = () => {
+      const inp = document.getElementById('new-dist-site');
+      const val = inp.value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      if (!val) return;
+      if (!appState.settings.distractingSites.includes(val)) {
+        appState.settings.distractingSites.push(val);
+        saveState();
+        renderCurrentTab();
+      }
+    };
+    window.removeDistractingSite = (site) => {
+      appState.settings.distractingSites = appState.settings.distractingSites.filter(s => s !== site);
+      saveState();
+      renderCurrentTab();
+    };
+
+    // =========================================================================
+    // 9. MODULE 4: AI ADAPTIVE STUDY PLANNER (GEMINI API + FALLBACK)
+    // =========================================================================
+    function generateDeterministicSchedule(horizon, dailyHours) {
+      const sortedSubs = [...appState.subjects].sort((a, b) => a.syllabusPct - b.syllabusPct);
+      const missed = appState.tasks.filter(t => !t.completed && t.scheduledDate < TODAY);
+      const blocks = [];
+      const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 5 : 7;
+
+      for (let d = 1; d <= numDays; d++) {
+        const sub1 = sortedSubs[(d - 1) % sortedSubs.length];
+        const sub2 = sortedSubs[d % sortedSubs.length];
+        blocks.push({
+          day: `Day ${d}`,
+          time: "09:00 - 11:00",
+          subject: sub1.name,
+          topic: d === 1 && missed.length ? `Catch-up: ${missed[0].title}` : `Core Syllabus (${sub1.syllabusPct}% done)`,
+          type: "Deep Study"
+        });
+        if (dailyHours >= 4) {
+          blocks.push({
+            day: `Day ${d}`,
+            time: "14:00 - 15:30",
+            subject: sub2.name,
+            topic: d % 2 === 0 ? "Timed Mock Test & Review" : "Active Recall & Problem Sets",
+            type: d % 2 === 0 ? "Mock Test" : "Revision"
+          });
+        }
+      }
+      return blocks;
+    }
+
+    window.generateAIPlan = async () => {
+      plannerGenerating = true;
+      renderPlanner();
+      lucide.createIcons();
+
+      const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
+      const dailyHours = Number(document.getElementById('planner-hours')?.value || plannerDailyHours);
+      plannerHorizon = horizon;
+      plannerDailyHours = dailyHours;
+
+      let blocks = null;
+      try {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const prompt = `Create a ${horizon} academic study schedule for a student with ${dailyHours} hours/day available.
+Subjects: ${JSON.stringify(appState.subjects.map(s => ({ name: s.name, syllabusPct: s.syllabusPct, difficulty: s.difficulty, examDate: s.examDate })))}.
+Missed tasks: ${JSON.stringify(appState.tasks.filter(t => !t.completed && t.scheduledDate < TODAY).map(t => t.title))}.
+Prioritize weak subjects (low syllabusPct), upcoming exams, avoid burnout, and include revision & mock tests.`;
+
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  day: { type: "STRING" },
+                  time: { type: "STRING" },
+                  subject: { type: "STRING" },
+                  topic: { type: "STRING" },
+                  type: { type: "STRING" }
+                },
+                required: ["day", "time", "subject", "topic", "type"]
+              }
+            }
+          }
+        };
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) blocks = JSON.parse(txt);
+        }
+      } catch (err) {
+        console.warn("Gemini API fallback used:", err);
+      }
+
+      if (!blocks || !Array.isArray(blocks) || blocks.length === 0) {
+        blocks = generateDeterministicSchedule(horizon, dailyHours);
+      }
+
+      const newPlan = {
+        id: uid(),
+        title: `AI ${horizon} Adaptive Plan (${dailyHours}h/day)`,
+        horizon,
+        createdAt: new Date().toISOString(),
+        status: "Pending Review",
+        adminFeedback: "",
+        submittedAt: Date.now(),
+        timeoutSeconds: appState.settings.adminTimeoutSeconds || 45,
+        blocks,
+        auditLog: [
+          { time: new Date().toLocaleTimeString(), event: `Generated ${horizon} adaptive schedule and submitted for Admin Review.` }
+        ]
+      };
+
+      appState.studyPlans.unshift(newPlan);
+      plannerGenerating = false;
+      saveState();
+      showToast("AI Study Plan generated & submitted for Admin Review!", "success");
+      renderCurrentTab();
+    };
+
+    function getStatusBadge(status) {
+      const map = {
+        'Pending Review': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Admin Approved': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Admin Rejected': 'bg-red-100 text-red-800 border-red-200',
+        'AI Fallback Generated': 'bg-indigo-100 text-indigo-800 border-indigo-200'
+      };
+      return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${map[status] || 'bg-slate-100 text-slate-700'}">${status}</span>`;
+    }
+
+    function renderPlanner() {
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Schedule Horizon</label>
+                <select id="planner-horizon" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white">
+                  ${['Daily', 'Weekly', 'Monthly'].map(h => `<option ${plannerHorizon === h ? 'selected' : ''}>${h}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours</label>
+                <input type="number" id="planner-hours" min="1" max="14" value="${plannerDailyHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
+              </div>
+            </div>
+            <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              ${plannerGenerating ? 'Generating Schedule...' : 'Generate & Submit for Admin Review'}
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mt-3">
+            Plans automatically factor in your weak subjects, upcoming exams, and missed tasks. Submitted plans enter the Admin-First AI Fallback queue.
+          </p>
+        </div>
+
+        <!-- Study Plans List -->
+        <div class="space-y-4">
+          ${appState.studyPlans.map(plan => `
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">${plan.title}</h3>
+                  <p class="text-xs text-slate-500">Horizon: ${plan.horizon} · Created ${new Date(plan.createdAt).toLocaleString()}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${getStatusBadge(plan.status)}
+                </div>
+              </div>
+              ${plan.adminFeedback ? `
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                  <strong>Admin Feedback:</strong> ${plan.adminFeedback}
+                </div>
+              ` : ''}
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${plan.blocks.map(b => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-blue-600 mb-1">
+                      <span>${b.day} · ${b.time}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">${b.type}</span>
+                    </div>
+                    <p class="text-xs font-bold text-slate-900">${b.subject}</p>
+                    <p class="text-xs text-slate-500 mt-0.5">${b.topic}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. MODULE 5: ADMIN-FIRST AI FALLBACK WORKFLOW & ADMIN PORTAL
+    // =========================================================================
+    // Background SLA Countdown Checker (runs every second)
+    setInterval(() => {
+      let changed = false;
+      const now = Date.now();
+      appState.studyPlans.forEach(plan => {
+        if (plan.status === 'Pending Review') {
+          const elapsed = Math.floor((now - plan.submittedAt) / 1000);
+          const remaining = plan.timeoutSeconds - elapsed;
+          const el = document.getElementById(`admin-countdown-${plan.id}`);
+          if (el) el.textContent = remaining > 0 ? `${remaining}s` : 'Triggering AI...';
+
+          if (remaining <= 0) {
+            plan.status = 'AI Fallback Generated';
+            plan.auditLog = plan.auditLog || [];
+            plan.auditLog.push({
+              time: new Date().toLocaleTimeString(),
+              event: `Admin SLA timeout (${plan.timeoutSeconds}s) expired. AI Fallback automatically validated and published the schedule.`
+            });
+            changed = true;
+            showToast(`Admin timeout reached! "${plan.title}" published via AI Fallback.`, "info");
+          }
+        }
+      });
+      if (changed) {
+        saveState();
+        updateAdminBadge();
+        if (currentTab === 'admin' || currentTab === 'planner') renderCurrentTab();
+      }
+    }, 1000);
+
+    window.adminApprovePlan = (planId) => {
+      const plan = appState.studyPlans.find(p => p.id === planId);
+      if (!plan) return;
+      plan.status = 'Admin Approved';
+      plan.auditLog.push({ time: new Date().toLocaleTimeString(), event: 'Plan approved and published by Administrator.' });
+      saveState();
+      showToast("Study plan approved and published.", "success");
+      renderCurrentTab();
+    };
+
+    window.openRejectPlanModal = (planId) => {
+      openCustomModal(`
+        <h3 class="text-base font-bold text-slate-900 mb-3">Reject Study Plan</h3>
+        <form onsubmit="adminRejectPlan(event, '${planId}')" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Feedback for Student *</label>
+            <textarea id="reject-feedback" required rows="3" placeholder="e.g., Allocate more time to Linear Algebra before the exam." class="w-full px-3 py-2 border border-slate-200 rounded-xl"></textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white font-semibold">Reject & Return</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.adminRejectPlan = (e, planId) => {
+      e.preventDefault();
+      const plan = appState.studyPlans.find(p => p.id === planId);
+      if (!plan) return;
+      const fb = document.getElementById('reject-feedback').value.trim();
+      plan.status = 'Admin Rejected';
+      plan.adminFeedback = fb;
+      plan.auditLog.push({ time: new Date().toLocaleTimeString(), event: `Plan rejected by Administrator: "${fb}"` });
+      saveState();
+      closeCustomModal();
+      showToast("Plan returned to student for correction.", "warning");
+      renderCurrentTab();
+    };
+
+    window.updateAdminTimeout = (val) => {
+      appState.settings.adminTimeoutSeconds = Math.max(10, Number(val) || 45);
+      saveState();
+      showToast(`Admin fallback timeout set to ${appState.settings.adminTimeoutSeconds} seconds.`, "info");
+    };
+
+    function renderAdmin() {
+      const totalTasks = appState.tasks.length;
+      const compRate = totalTasks ? Math.round((appState.tasks.filter(t => t.completed).length / totalTasks) * 100) : 0;
+      const missedCount = appState.tasks.filter(t => !t.completed && t.scheduledDate < TODAY).length;
+      const avgFocus = appState.sessions.length
+        ? Math.round(appState.sessions.reduce((a, b) => a + b.focusPct, 0) / appState.sessions.length)
+        : 100;
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <!-- Admin SLA Configuration -->
+        <div class="bg-navy-900 text-white p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> Admin-First AI Fallback Control</h2>
+            <p class="text-xs text-slate-300 mt-1">If an administrator does not respond within the timeout window, AI automatically validates and publishes the student's schedule.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-slate-300 font-medium">Fallback Timeout (sec):</label>
+            <input type="number" min="10" max="86400" value="${appState.settings.adminTimeoutSeconds}" onchange="updateAdminTimeout(this.value)" class="w-24 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold" />
+          </div>
+        </div>
+
+        <!-- Student Monitoring KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <p class="text-xs text-slate-500">Student</p>
+            <p class="text-base font-bold text-slate-900 mt-1">${appState.profile.name}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <p class="text-xs text-slate-500">To-Do Completion Rate</p>
+            <p class="text-base font-bold text-emerald-600 mt-1">${compRate}%</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <p class="text-xs text-slate-500">Missed Tasks</p>
+            <p class="text-base font-bold text-red-600 mt-1">${missedCount}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <p class="text-xs text-slate-500">Avg Focus Telemetry</p>
+            <p class="text-base font-bold text-blue-600 mt-1">${avgFocus}%</p>
+          </div>
+        </div>
+
+        <!-- Review Queue -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue & Audit Log</h3>
+          ${appState.studyPlans.map(plan => {
+            const elapsed = Math.floor((Date.now() - plan.submittedAt) / 1000);
+            const remaining = Math.max(0, plan.timeoutSeconds - elapsed);
+            return `
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <h4 class="text-sm font-bold text-slate-900">${plan.title}</h4>
+                      ${getStatusBadge(plan.status)}
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">Submitted by ${appState.profile.name} · ${plan.blocks.length} study blocks</p>
+                  </div>
+                  ${plan.status === 'Pending Review' ? `
+                    <div class="flex items-center gap-2">
+                      <span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                        AI Fallback in: <span id="admin-countdown-${plan.id}">${remaining}s</span>
+                      </span>
+                      <button onclick="adminApprovePlan('${plan.id}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">Approve</button>
+                      <button onclick="openRejectPlanModal('${plan.id}')" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl">Reject</button>
+                    </div>
+                  ` : ''}
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1">
+                  <p class="text-[11px] font-bold text-slate-600 uppercase">Audit Trail</p>
+                  ${(plan.auditLog || []).map(log => `<p class="text-xs text-slate-600"><span class="font-mono text-slate-400">[${log.time}]</span> ${log.event}</p>`).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. MODULE 6: SUBJECTS, NOTES, DRIVE LINKS & SETTINGS
+    // =========================================================================
+    function renderSubjects() {
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">Academic Subjects & Resources</h2>
+          <button onclick="openAddSubjectModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl">+ Add Subject</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          ${appState.subjects.map(sub => `
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-3 h-10 rounded-full" style="background:${sub.color}"></div>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">${sub.name}</h3>
+                    <p class="text-xs text-slate-500">${sub.code} · Difficulty: ${sub.difficulty} · Exam: ${sub.examDate || 'TBD'}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-600">Syllabus Completion</span>
+                  <span class="font-bold text-blue-600">${sub.syllabusPct}%</span>
+                </div>
+                <input type="range" min="0" max="100" value="${sub.syllabusPct}" onchange="updateSubjectSyllabus('${sub.id}', this.value)" class="w-full accent-blue-600 cursor-pointer" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Study Notes</label>
+                <textarea rows="2" onchange="updateSubjectNotes('${sub.id}', this.value)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">${sub.notes || ''}</textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-semibold text-slate-700">Google Drive Links</span>
+                  <button onclick="openAddDriveLinkModal('${sub.id}')" class="text-xs text-blue-600 font-semibold hover:underline">+ Attach Link</button>
+                </div>
+                <div class="space-y-1.5">
+                  ${(sub.driveLinks || []).length ? sub.driveLinks.map(l => `
+                    <a href="${l.url}" target="_blank" rel="noopener" class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs text-blue-700 font-medium transition">
+                      <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${l.title}
+                    </a>
+                  `).join('') : '<p class="text-xs text-slate-400">No Drive links attached.</p>'}
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Warning Message Setting -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Distraction Warning Message</h3>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="setting-warn-msg" value="${appState.settings.warningMessage}" class="flex-1 px-3.5 py-2 text-xs border border-slate-200 rounded-xl" />
+            <button onclick="saveWarningMessage()" class="px-5 py-2 bg-navy-900 text-white text-xs font-semibold rounded-xl">Save Message</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.updateSubjectSyllabus = (id, val) => {
+      const sub = appState.subjects.find(s => s.id === id);
+      if (sub) { sub.syllabusPct = Number(val); saveState(); renderSubjects(); lucide.createIcons(); }
+    };
+    window.updateSubjectNotes = (id, val) => {
+      const sub = appState.subjects.find(s => s.id === id);
+      if (sub) { sub.notes = val; saveState(); showToast("Subject notes saved.", "success"); }
+    };
+    window.saveWarningMessage = () => {
+      appState.settings.warningMessage = document.getElementById('setting-warn-msg').value.trim();
+      saveState();
+      showToast("Warning message updated.", "success");
+    };
+
+    window.openAddSubjectModal = () => {
+      openCustomModal(`
+        <h3 class="text-base font-bold text-slate-900 mb-3">Add New Subject</h3>
+        <form onsubmit="saveNewSubject(event)" class="space-y-3 text-xs">
+          <input type="text" id="ns-name" required placeholder="Subject Name (e.g., Machine Learning)" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          <div class="grid grid-cols-2 gap-3">
+            <input type="text" id="ns-code" required placeholder="Code (e.g., CS-402)" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            <select id="ns-diff" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+              <option>High</option><option>Medium</option><option>Low</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Exam Date</label>
+            <input type="date" id="ns-exam" value="${addDays(TODAY, 30)}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Add Subject</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveNewSubject = (e) => {
+      e.preventDefault();
+      appState.subjects.push({
+        id: uid(),
+        name: document.getElementById('ns-name').value.trim(),
+        code: document.getElementById('ns-code').value.trim(),
+        difficulty: document.getElementById('ns-diff').value,
+        examDate: document.getElementById('ns-exam').value,
+        syllabusPct: 0,
+        color: '#2563EB',
+        notes: '',
+        driveLinks: []
+      });
+      saveState();
+      closeCustomModal();
+      showToast("Subject added.", "success");
+      renderCurrentTab();
+    };
+
+    window.openAddDriveLinkModal = (subId) => {
+      openCustomModal(`
+        <h3 class="text-base font-bold text-slate-900 mb-3">Attach Google Drive Link</h3>
+        <form onsubmit="saveDriveLink(event, '${subId}')" class="space-y-3 text-xs">
+          <input type="text" id="dl-title" required placeholder="Document Title" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          <input type="url" id="dl-url" required placeholder="https://drive.google.com/..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Attach</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveDriveLink = (e, subId) => {
+      e.preventDefault();
+      const sub = appState.subjects.find(s => s.id === subId);
+      if (sub) {
+        sub.driveLinks = sub.driveLinks || [];
+        sub.driveLinks.push({
+          title: document.getElementById('dl-title').value.trim(),
+          url: document.getElementById('dl-url').value.trim()
+        });
+        saveState();
+        closeCustomModal();
+        showToast("Drive link attached.", "success");
+        renderCurrentTab();
+      }
+    };
+
+    // =========================================================================
+    // 12. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
