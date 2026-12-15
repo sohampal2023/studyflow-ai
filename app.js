@@ -12,7 +12,76 @@ function header(title,desc,action=''){return `<div class="card-top"><div><h2 cla
 function stat(title,val,foot,icon){return `<div class="card stat-card"><div class="stat-head">${title}<div class="stat-icon">${icon}</div></div><div class="stat-value">${val}</div><div class="stat-foot">${foot}</div></div>`}
 function subjectRows(){return data.subjects.map(s=>`<div class="subject-row"><div class="subject-icon">${s.name.slice(0,2).toUpperCase()}</div><div class="subject-detail"><b>${s.name}</b><small>${s.done} / ${s.goal} planned hours</small><div class="bar" style="margin-top:8px"><i style="width:${pct(s)}%;background:${s.color}"></i></div></div><div class="subject-percent">${pct(s)}%</div></div>`).join('')}
 function taskRows(){return data.tasks.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(t=>`<tr><td>${t.title}</td><td>${t.subject}</td><td>${t.date}</td><td>${t.time}</td><td>${t.mins} min</td><td><span class="status ${t.status==='Missed'?'pending':''}">${t.status}</span></td><td>${t.status==='Done'?'✓':`<button class="text-link" onclick="markTask(${t.id},'Done')">Complete</button> <button class="text-link" onclick="markTask(${t.id},'Missed')">Missed</button>`}</td></tr>`).join('')}
-function overview(){return `<div class="grid stats">${stat('WEEKLY STUDY HOURS','18.5 h','↑ 12% vs last week','◷')}${stat('TASK COMPLETION',Math.round(data.tasks.filter(t=>t.status==='Done').length/Math.max(1,data.tasks.length)*100)+'%','Tracked across all subjects','✓')}${stat('CURRENT STREAK',data.streak+' days','Keep the momentum going','♨')}${stat('PLAN STATUS',data.adminReview?'Admin approved':'AI fallback','Schedule is being monitored','✦')}</div><div class="grid section-grid"><div class="card">${header('Today’s schedule','Your planned sessions and priority tasks','<button class="text-link" onclick="goTab(\\'tasks\\')">View calendar →</button>')}<div class="session"><div class="time">16:00</div><div class="session-mark"></div><div class="session-info"><b>Transmission line parameters</b><small>Power Systems · 60 min</small></div><span class="status">Upcoming</span></div><div class="session"><div class="time">17:15</div><div class="session-mark" style="background:#20a477"></div><div class="session-info"><b>Transformer equivalent circuit</b><small>Electrical Machines · 45 min</small></div><span class="status">Upcoming</span></div><div class="session"><div class="time">18:15</div><div class="session-mark" style="background:#b18a3a"></div><div class="session-info"><b>Block diagram reduction</b><small>Control Systems · 50 min</small></div><span class="status pending">Priority</span></div><div class="notice">✦ AI review: ${data.tasks.filter(t=>t.status==='Missed').length} missed session(s) detected. They will be moved into the next available study window.</div></div><div class="card">${header('Subject performance','Progress toward your weekly study goals')} ${subjectRows()}<button class="secondary" onclick="goTab('subjects')">Manage subjects</button></div></div>`}
+
+function overview() {
+  return `
+    <div class="grid stats">
+      ${stat('WEEKLY STUDY HOURS', '18.5 h', '↑ 12% vs last week', '◷')}
+      ${stat(
+        'TASK COMPLETION',
+        Math.round(
+          data.tasks.filter(t => t.status === 'Done').length /
+          Math.max(1, data.tasks.length) * 100
+        ) + '%',
+        'Tracked across all subjects',
+        '✓'
+      )}
+      ${stat('CURRENT STREAK', data.streak + ' days', 'Keep the momentum going', '♨')}
+      ${stat('PLAN STATUS', data.adminReview ? 'Admin approved' : 'AI fallback', 'Schedule is being monitored', '✦')}
+    </div>
+
+    <div class="grid section-grid">
+      <div class="card">
+        ${header(
+          'Today’s schedule',
+          'Your planned sessions and priority tasks',
+          '<button class="text-link" onclick="goTab(\'tasks\')">View calendar →</button>'
+        )}
+
+        <div class="session">
+          <div class="time">16:00</div>
+          <div class="session-mark"></div>
+          <div class="session-info">
+            <b>Transmission line parameters</b>
+            <small>Power Systems · 60 min</small>
+          </div>
+          <span class="status">Upcoming</span>
+        </div>
+
+        <div class="session">
+          <div class="time">17:15</div>
+          <div class="session-mark" style="background:#20a477"></div>
+          <div class="session-info">
+            <b>Transformer equivalent circuit</b>
+            <small>Electrical Machines · 45 min</small>
+          </div>
+          <span class="status">Upcoming</span>
+        </div>
+
+        <div class="session">
+          <div class="time">18:15</div>
+          <div class="session-mark" style="background:#b18a3a"></div>
+          <div class="session-info">
+            <b>Block diagram reduction</b>
+            <small>Control Systems · 50 min</small>
+          </div>
+          <span class="status pending">Priority</span>
+        </div>
+
+        <div class="notice">
+          ✦ AI review: ${data.tasks.filter(t => t.status === 'Missed').length}
+          missed session(s) detected. They will be moved into the next available study window.
+        </div>
+      </div>
+
+      <div class="card">
+        ${header('Subject performance', 'Progress toward your weekly study goals')}
+        ${subjectRows()}
+        <button class="secondary" onclick="goTab('subjects')">Manage subjects</button>
+      </div>
+    </div>
+  `;
+}
 function planner(){return `<div class="card">${header('AI scheduling control','Plan generation, conflict handling and review workflow')}<div class="grid two-col"><div class="card"><div class="mini-label">SCHEDULING MODE</div><h2 class="card-title" style="margin:9px 0">Admin-first with AI fallback</h2><p class="card-desc">If an administrator reviews the proposed plan before the review deadline, the approved plan is used. If no admin review is recorded, the local planning engine automatically generates and reallocates sessions.</p><div class="notice"><b>Current state:</b> ${data.adminReview?'Admin reviewed and approved':'No admin review recorded · AI fallback active'}<br><b>Planner:</b> Rule-based adaptive scheduler (AI-ready integration point)</div><div class="form-row"><button class="primary" onclick="generatePlan()">✦ Generate / reallocate plan</button><button class="secondary" onclick="toggleReview()">${data.adminReview?'Reset admin review':'Simulate admin approval'}</button></div></div><div class="card"><div class="mini-label">PLANNING RULES</div><div class="progress-row"><div class="progress-meta"><b>Missed sessions</b><span>Auto-reschedule</span></div><div class="bar"><i style="width:100%;background:#20a477"></i></div></div><div class="progress-row"><div class="progress-meta"><b>Subject priority</b><span>Goal-based</span></div><div class="bar"><i style="width:80%"></i></div></div><div class="progress-row"><div class="progress-meta"><b>Sunday availability</b><span>Rest day</span></div><div class="bar"><i style="width:100%;background:#b18a3a"></i></div></div><p class="card-desc">This build uses a transparent rule-based planner. Connect a protected Gemini/AI backend to enable true AI recommendations.</p></div></div></div><div class="card" style="margin-top:16px">${header('Plan preview','All upcoming and rescheduled sessions')}<table class="table"><thead><tr><th>SESSION</th><th>SUBJECT</th><th>DATE</th><th>TIME</th><th>DURATION</th><th>STATUS</th></tr></thead><tbody>${data.tasks.map(t=>`<tr><td>${t.title}</td><td>${t.subject}</td><td>${t.date}</td><td>${t.time}</td><td>${t.mins} min</td><td><span class="status ${t.status==='Missed'?'pending':''}">${t.status}</span></td></tr>`).join('')}</tbody></table></div>`}
 function subjects(){return `<div class="card">${header('Subjects & goals','Configure weekly study targets and track progress')}<div class="form-row"><input class="field" id="subjectName" placeholder="Subject name"><input class="field" id="subjectGoal" type="number" placeholder="Weekly goal (hours)"><button class="primary" onclick="addSubject()">+ Add subject</button></div>${subjectRows()}</div>`}
 function tasks(){return `<div class="card">${header('Task management','Mark completed work or flag missed sessions')}<div class="form-row"><input class="field" id="taskTitle" placeholder="Study task"><select class="field" id="taskSubject">${data.subjects.map(s=>`<option>${s.name}</option>`).join('')}</select><input class="field" id="taskDate" type="date" value="2026-12-16"><input class="field" id="taskTime" type="time" value="16:00"><input class="field" id="taskMins" type="number" value="45" placeholder="Minutes"><button class="primary" onclick="addTask()">+ Add task</button></div><div style="overflow:auto"><table class="table"><thead><tr><th>TASK</th><th>SUBJECT</th><th>DATE</th><th>TIME</th><th>DURATION</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${taskRows()}</tbody></table></div></div>`}
