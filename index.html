@@ -248,6 +248,76 @@
     } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
     // =========================================================================
+    // 1. FIREBASE CONFIGURATION & INITIALIZATION
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
+      authDomain: "focus-dashboard-5965a.firebaseapp.com",
+      databaseURL: "https://focus-dashboard-5965a-default-rtdb.firebaseio.com",
+      projectId: "focus-dashboard-5965a",
+      storageBucket: "focus-dashboard-5965a.appspot.com",
+      messagingSenderId: "337204334808",
+      appId: "1:337204334808:web:9d0d36bed2fbae9b8147ad"
+    };
+
+    let app = null;
+    let db = null;
+    let auth = null;
+    try {
+      app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      auth = getAuth(app);
+    } catch (e) {
+      console.warn("Firebase initialization fallback:", e);
+    }
+
+    // =========================================================================
+    // 2. DATE & FORMATTING HELPERS (DECLARED BEFORE STATE INITIALIZATION)
+    // =========================================================================
+    function getLocalDateStr(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY = getLocalDateStr(new Date());
+
+    function addDays(baseDateStr, deltaDays) {
+      const [y, m, d] = baseDateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      return getLocalDateStr(dt);
+    }
+
+    function daysBetween(startDateStr, endDateStr) {
+      const [y1, m1, d1] = startDateStr.split('-').map(Number);
+      const [y2, m2, d2] = endDateStr.split('-').map(Number);
+      const dt1 = new Date(y1, m1 - 1, d1);
+      const dt2 = new Date(y2, m2 - 1, d2);
+      return Math.round((dt2 - dt1) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDuration(totalSeconds) {
+      const sec = Math.max(0, Math.floor(totalSeconds || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatMinsToHrs(mins) {
+      const m = Math.max(0, Math.round(mins || 0));
+      if (m < 60) return `${m}m`;
+      const h = (m / 60).toFixed(1).replace(/\.0$/, '');
+      return `${h}h`;
+    }
+
+    function uid() {
+      return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    // =========================================================================
     // 3. INITIAL DEMO DATA & APPLICATION STATE (COURSE-WISE ARCHITECTURE)
     // =========================================================================
     function createDefaultCourses() {
