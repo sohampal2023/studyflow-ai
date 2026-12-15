@@ -148,6 +148,11 @@
           <span>Focus Timer & Monitor</span>
           <span id="nav-active-session-dot" class="hidden ml-auto w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
         </button>
+        <button onclick="switchTab('mocktests')" data-tab="mocktests" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Mock Tests & Marks</span>
+          <span id="nav-mock-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-blue-500 text-white rounded-full">0</span>
+        </button>
         <button onclick="switchTab('planner')" data-tab="planner" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="sparkles" class="w-4 h-4"></i>
           <span>AI Adaptive Planner</span>
@@ -159,7 +164,7 @@
         </button>
         <button onclick="switchTab('subjects')" data-tab="subjects" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="book-open" class="w-4 h-4"></i>
-          <span>Course Notes & Settings</span>
+          <span>Syllabus, Notes & Settings</span>
         </button>
       </nav>
 
@@ -248,79 +253,50 @@
     } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
     // =========================================================================
-    // 1. FIREBASE CONFIGURATION & INITIALIZATION
+    // 3. INITIAL CLEAN STATE (BLANK SUBJECTS BY DEFAULT) & COURSE ARCHITECTURE
     // =========================================================================
-    const firebaseConfig = {
-      apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
-      authDomain: "focus-dashboard-5965a.firebaseapp.com",
-      databaseURL: "https://focus-dashboard-5965a-default-rtdb.firebaseio.com",
-      projectId: "focus-dashboard-5965a",
-      storageBucket: "focus-dashboard-5965a.appspot.com",
-      messagingSenderId: "337204334808",
-      appId: "1:337204334808:web:9d0d36bed2fbae9b8147ad"
-    };
+    const STANDARD_TASK_TEMPLATES = [
+      "Complete Chapter Lecture & Concept Notes",
+      "Solve PYQs & Practice Problem Set",
+      "Short Notes & Formula Sheet Revision",
+      "Full-Length Mock Test Post-Exam Analysis",
+      "Weekly Backlog & Weak Topic Clearance",
+      "NCERT / Reference Book Reading"
+    ];
 
-    let app = null;
-    let db = null;
-    let auth = null;
-    try {
-      app = initializeApp(firebaseConfig);
-      db = getDatabase(app);
-      auth = getAuth(app);
-    } catch (e) {
-      console.warn("Firebase initialization fallback:", e);
-    }
-
-    // =========================================================================
-    // 2. DATE & FORMATTING HELPERS (DECLARED BEFORE STATE INITIALIZATION)
-    // =========================================================================
-    function getLocalDateStr(dateObj = new Date()) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    const TODAY = getLocalDateStr(new Date());
-
-    function addDays(baseDateStr, deltaDays) {
-      const [y, m, d] = baseDateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      dt.setDate(dt.getDate() + deltaDays);
-      return getLocalDateStr(dt);
-    }
-
-    function daysBetween(startDateStr, endDateStr) {
-      const [y1, m1, d1] = startDateStr.split('-').map(Number);
-      const [y2, m2, d2] = endDateStr.split('-').map(Number);
-      const dt1 = new Date(y1, m1 - 1, d1);
-      const dt2 = new Date(y2, m2 - 1, d2);
-      return Math.round((dt2 - dt1) / (1000 * 60 * 60 * 24));
-    }
-
-    function formatDuration(totalSeconds) {
-      const sec = Math.max(0, Math.floor(totalSeconds || 0));
-      const h = Math.floor(sec / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = sec % 60;
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    }
-
-    function formatMinsToHrs(mins) {
-      const m = Math.max(0, Math.round(mins || 0));
-      if (m < 60) return `${m}m`;
-      const h = (m / 60).toFixed(1).replace(/\.0$/, '');
-      return `${h}h`;
-    }
-
-    function uid() {
-      return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-    }
-
-    // =========================================================================
-    // 3. INITIAL DEMO DATA & APPLICATION STATE (COURSE-WISE ARCHITECTURE)
-    // =========================================================================
     function createDefaultCourses() {
+      return [
+        {
+          id: "course_btech_ee",
+          name: "B.Tech Electrical Engineering",
+          code: "BTECH-EE",
+          dailyGoalHours: 5,
+          focusTargetPct: 90,
+          adminTimeoutSeconds: 45,
+          subjects: [] // Blank by default; Admin adds subjects cleanly or loads sample curriculum
+        },
+        {
+          id: "course_rrb_ntpc",
+          name: "RRB NTPC & Group D",
+          code: "RRB-2026",
+          dailyGoalHours: 6,
+          focusTargetPct: 92,
+          adminTimeoutSeconds: 45,
+          subjects: []
+        },
+        {
+          id: "course_ssc_cgl",
+          name: "SSC CGL / CHSL",
+          code: "SSC-CGL",
+          dailyGoalHours: 6.5,
+          focusTargetPct: 94,
+          adminTimeoutSeconds: 30,
+          subjects: []
+        }
+      ];
+    }
+
+    function createSampleCoursesWithData() {
       return [
         {
           id: "course_btech_ee",
@@ -334,57 +310,55 @@
               id: "sub_ee_ps",
               name: "Power Systems & Protection",
               code: "EE-301",
-              syllabusPct: 68,
               difficulty: "High",
+              targetTotalHours: 24,
               targetWeeklyHours: 10,
+              topics: [
+                { id: "top_1", name: "Per-Unit System & Single Line Diagram", completed: true },
+                { id: "top_2", name: "Gauss-Seidel & Newton-Raphson Load Flow", completed: true },
+                { id: "top_3", name: "Symmetrical & Unsymmetrical Fault Analysis", completed: false },
+                { id: "top_4", name: "Overcurrent & Distance Relay Protection", completed: false }
+              ],
               examTitle: "End-Sem Power Systems",
               examDate: addDays(TODAY, 14),
               color: "#2563EB",
-              notes: "Focus on load flow analysis (Gauss-Seidel, Newton-Raphson) and symmetrical fault calculations.",
-              driveLinks: [
-                { title: "Load Flow Lecture Notes (Drive)", url: "https://drive.google.com" },
-                { title: "Protection Relay Formula Sheet", url: "https://drive.google.com" }
-              ]
+              notes: "Focus on load flow analysis and symmetrical fault calculations.",
+              driveLinks: [{ title: "Load Flow Lecture Notes (Drive)", url: "https://drive.google.com" }]
             },
             {
               id: "sub_ee_em",
               name: "Electrical Machines II",
               code: "EE-304",
-              syllabusPct: 52,
               difficulty: "High",
+              targetTotalHours: 20,
               targetWeeklyHours: 9,
+              topics: [
+                { id: "top_5", name: "Synchronous Generator Armature Reaction", completed: true },
+                { id: "top_6", name: "Synchronous Motor V-Curves", completed: false },
+                { id: "top_7", name: "Three-Phase Induction Motor Torque-Slip", completed: false }
+              ],
               examTitle: "Machines Mid-Term",
               examDate: addDays(TODAY, 9),
               color: "#7C3AED",
-              notes: "Synchronous motor V-curves, induction motor torque-slip characteristics.",
-              driveLinks: [
-                { title: "Phasor Diagrams Compendium", url: "https://drive.google.com" }
-              ]
+              notes: "Synchronous motor V-curves and induction motor torque-slip characteristics.",
+              driveLinks: []
             },
             {
               id: "sub_ee_cs",
               name: "Control Systems Engineering",
               code: "EE-308",
-              syllabusPct: 81,
               difficulty: "Medium",
+              targetTotalHours: 18,
               targetWeeklyHours: 7,
+              topics: [
+                { id: "top_8", name: "Time Response & Routh-Hurwitz Criterion", completed: true },
+                { id: "top_9", name: "Root Locus Sketching Rules", completed: true },
+                { id: "top_10", name: "Bode Plot & Nyquist Stability", completed: false }
+              ],
               examTitle: "Control Lab & Viva",
               examDate: addDays(TODAY, 21),
               color: "#0EA5E9",
               notes: "Bode plots, Nyquist stability criterion, Root Locus sketching rules.",
-              driveLinks: []
-            },
-            {
-              id: "sub_ee_pe",
-              name: "Power Electronics",
-              code: "EE-312",
-              syllabusPct: 74,
-              difficulty: "Medium",
-              targetWeeklyHours: 8,
-              examTitle: "Power Electronics Finals",
-              examDate: addDays(TODAY, 28),
-              color: "#10B981",
-              notes: "Three-phase controlled rectifiers, Buck-Boost DC-DC converters, PWM inverters.",
               driveLinks: []
             }
           ]
@@ -401,39 +375,35 @@
               id: "sub_rrb_math",
               name: "Quantitative Aptitude & Maths",
               code: "RRB-M01",
-              syllabusPct: 64,
               difficulty: "High",
+              targetTotalHours: 30,
               targetWeeklyHours: 14,
+              topics: [
+                { id: "top_r1", name: "Percentage, Profit & Loss, Ratio", completed: true },
+                { id: "top_r2", name: "Time & Work, Speed, Time & Distance", completed: true },
+                { id: "top_r3", name: "Trigonometry, Mensuration & DI", completed: false }
+              ],
               examTitle: "RRB CBT-1 Tier Exam",
               examDate: addDays(TODAY, 18),
               color: "#2563EB",
-              notes: "Percentage, Ratio, Time & Work, Trigonometry, and Data Interpretation speed drills.",
-              driveLinks: [{ title: "RRB Previous Year Maths PDF", url: "https://drive.google.com" }]
+              notes: "Speed drills with 95% accuracy.",
+              driveLinks: []
             },
             {
               id: "sub_rrb_reas",
               name: "General Intelligence & Reasoning",
               code: "RRB-R02",
-              syllabusPct: 78,
               difficulty: "Medium",
+              targetTotalHours: 20,
               targetWeeklyHours: 10,
+              topics: [
+                { id: "top_r4", name: "Syllogism & Statement-Conclusion", completed: true },
+                { id: "top_r5", name: "Seating Arrangement & Puzzles", completed: false }
+              ],
               examTitle: "Reasoning Sectional Mock",
               examDate: addDays(TODAY, 11),
               color: "#7C3AED",
-              notes: "Syllogism, Seating Arrangement, Coding-Decoding, Statement & Conclusion.",
-              driveLinks: []
-            },
-            {
-              id: "sub_rrb_gs",
-              name: "General Awareness & Science",
-              code: "RRB-G03",
-              syllabusPct: 49,
-              difficulty: "High",
-              targetWeeklyHours: 12,
-              examTitle: "CBT-1 General Science Test",
-              examDate: addDays(TODAY, 18),
-              color: "#10B981",
-              notes: "NCERT Class 9-10 Physics/Chemistry/Biology, Indian Railways GK, Static GK & Current Affairs.",
+              notes: "",
               driveLinks: []
             }
           ]
@@ -445,47 +415,7 @@
           dailyGoalHours: 6.5,
           focusTargetPct: 94,
           adminTimeoutSeconds: 30,
-          subjects: [
-            {
-              id: "sub_ssc_quant",
-              name: "Quantitative Abilities (Tier I & II)",
-              code: "SSC-Q01",
-              syllabusPct: 58,
-              difficulty: "High",
-              targetWeeklyHours: 15,
-              examTitle: "SSC CGL Tier-1",
-              examDate: addDays(TODAY, 22),
-              color: "#2563EB",
-              notes: "Geometry, Mensuration, Algebra, Number System, Arithmetic shortcuts.",
-              driveLinks: []
-            },
-            {
-              id: "sub_ssc_eng",
-              name: "English Comprehension & Grammar",
-              code: "SSC-E02",
-              syllabusPct: 72,
-              difficulty: "Medium",
-              targetWeeklyHours: 11,
-              examTitle: "English Cloze & Vocab Mock",
-              examDate: addDays(TODAY, 15),
-              color: "#0EA5E9",
-              notes: "Blackbook idioms, active/passive voice, direct/indirect narration, editorial reading.",
-              driveLinks: []
-            },
-            {
-              id: "sub_ssc_gk",
-              name: "General Studies & Polity",
-              code: "SSC-G03",
-              syllabusPct: 45,
-              difficulty: "High",
-              targetWeeklyHours: 10,
-              examTitle: "GS Full Syllabus Test",
-              examDate: addDays(TODAY, 22),
-              color: "#F59E0B",
-              notes: "Indian Constitution Articles, Modern History, Geography & Economic Survey.",
-              driveLinks: []
-            }
-          ]
+          subjects: []
         }
       ];
     }
@@ -497,190 +427,25 @@
           name: "Alex Rivera",
           email: "demo@studyflow.ai",
           selectedCourseId: "course_btech_ee",
-          streakDays: 9
+          streakDays: 1
         },
         courses,
-        tasks: [
+        tasks: [],
+        sessions: [],
+        mockTests: [
           {
-            id: "t_1",
+            id: "mt_demo_1",
             courseId: "course_btech_ee",
-            title: "Solve 5 Load Flow Numerical Problems",
-            description: "Newton-Raphson bus admittance matrix calculations.",
-            subjectId: "sub_ee_ps",
-            category: "Study",
-            priority: "High",
+            name: "Full Syllabus Mock Test #01 (External Portal)",
+            subjectId: "FULL",
             scheduledDate: TODAY,
-            deadline: TODAY,
-            reminder: "16:00",
-            recurring: "Daily",
-            completed: true,
-            completedAt: TODAY
-          },
-          {
-            id: "t_2",
-            courseId: "course_btech_ee",
-            title: "Synchronous Motor V-Curves Practice Set",
-            description: "Complete Chapter 5 exercises 1-15.",
-            subjectId: "sub_ee_em",
-            category: "Assignment",
-            priority: "High",
-            scheduledDate: TODAY,
-            deadline: addDays(TODAY, 1),
-            reminder: "18:30",
-            recurring: "None",
-            completed: false,
-            completedAt: null
-          },
-          {
-            id: "t_3",
-            courseId: "course_btech_ee",
-            title: "Revise Bode Plot & Phase Margin Rules",
-            description: "Sketch asymptotic magnitude and phase plots.",
-            subjectId: "sub_ee_cs",
-            category: "Revision",
-            priority: "Medium",
-            scheduledDate: TODAY,
-            deadline: addDays(TODAY, 2),
-            reminder: "20:00",
-            recurring: "Weekly",
-            completed: false,
-            completedAt: null
-          },
-          {
-            id: "t_4",
-            courseId: "course_btech_ee",
-            title: "Symmetrical Fault Analysis Mock Quiz",
-            description: "Timed 45-minute quiz on sequence networks.",
-            subjectId: "sub_ee_ps",
-            category: "Exam",
-            priority: "High",
-            scheduledDate: addDays(TODAY, -1),
-            deadline: addDays(TODAY, -1),
-            reminder: "14:00",
-            recurring: "None",
-            completed: true,
-            completedAt: TODAY
-          },
-          {
-            id: "t_5",
-            courseId: "course_btech_ee",
-            title: "Induction Motor Circle Diagram Worksheet",
-            description: "Determine rotor copper loss and slip.",
-            subjectId: "sub_ee_em",
-            category: "Study",
-            priority: "High",
-            scheduledDate: addDays(TODAY, -2),
-            deadline: addDays(TODAY, -2),
-            reminder: "",
-            recurring: "None",
-            completed: false,
-            completedAt: null
-          },
-          {
-            id: "t_rrb_1",
-            courseId: "course_rrb_ntpc",
-            title: "50 Speed Maths & Simplification Questions",
-            description: "Target under 25 minutes with 95% accuracy.",
-            subjectId: "sub_rrb_math",
-            category: "Study",
-            priority: "High",
-            scheduledDate: TODAY,
-            deadline: TODAY,
-            reminder: "17:00",
-            recurring: "Daily",
-            completed: false,
-            completedAt: null
-          },
-          {
-            id: "t_ssc_1",
-            courseId: "course_ssc_cgl",
-            title: "Geometry Circle Theorems & SSC PYQs",
-            description: "Solve 30 Tier-2 level geometry problems.",
-            subjectId: "sub_ssc_quant",
-            category: "Study",
-            priority: "High",
-            scheduledDate: TODAY,
-            deadline: TODAY,
-            reminder: "19:00",
-            recurring: "None",
-            completed: false,
-            completedAt: null
+            portalUrl: "https://testbook.com",
+            createdBy: "Admin",
+            status: "Scheduled", // Scheduled | Completed
+            result: null
           }
         ],
-        sessions: [
-          {
-            id: "s_1",
-            courseId: "course_btech_ee",
-            subjectId: "sub_ee_ps",
-            topic: "Newton-Raphson Load Flow",
-            date: TODAY,
-            plannedMinutes: 50,
-            totalSeconds: 3000,
-            pausedSeconds: 120,
-            distractionSeconds: 180,
-            distractions: [
-              { site: "youtube.com", startTime: "10:14:00", endTime: "10:17:00", durationSeconds: 180 }
-            ],
-            focusPct: 94,
-            notes: "Good progress on Jacobian matrix formulation."
-          },
-          {
-            id: "s_2",
-            courseId: "course_btech_ee",
-            subjectId: "sub_ee_em",
-            topic: "Synchronous Generator Armature Reaction",
-            date: addDays(TODAY, -1),
-            plannedMinutes: 60,
-            totalSeconds: 3600,
-            pausedSeconds: 180,
-            distractionSeconds: 420,
-            distractions: [
-              { site: "reddit.com", startTime: "15:20:00", endTime: "15:24:00", durationSeconds: 240 },
-              { site: "instagram.com", startTime: "15:40:00", endTime: "15:43:00", durationSeconds: 180 }
-            ],
-            focusPct: 88,
-            notes: "Need to review Potier triangle method again."
-          },
-          {
-            id: "s_3",
-            courseId: "course_rrb_ntpc",
-            subjectId: "sub_rrb_math",
-            topic: "Time, Speed & Distance Trains",
-            date: TODAY,
-            plannedMinutes: 45,
-            totalSeconds: 2700,
-            pausedSeconds: 60,
-            distractionSeconds: 90,
-            distractions: [
-              { site: "youtube.com", startTime: "11:05:00", endTime: "11:06:30", durationSeconds: 90 }
-            ],
-            focusPct: 97,
-            notes: "Completed 40 RRB NTPC PYQs."
-          }
-        ],
-        studyPlans: [
-          {
-            id: "plan_1",
-            courseId: "course_btech_ee",
-            title: "Pre-Midterm B.Tech EE Intensive Plan",
-            horizon: "Weekly",
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-            status: "Pending Review",
-            adminFeedback: "",
-            submittedAt: Date.now(),
-            timeoutSeconds: 45,
-            blocks: [
-              { day: "Day 1", time: "09:00 - 11:00", subject: "Electrical Machines II", topic: "Synchronous Motor V-Curves & Problems", type: "Deep Study" },
-              { day: "Day 1", time: "14:00 - 15:30", subject: "Power Systems & Protection", topic: "Load Flow Matrix Numericals", type: "Practice" },
-              { day: "Day 2", time: "09:30 - 11:00", subject: "Electrical Machines II", topic: "Missed Induction Motor Worksheet", type: "Recovery" },
-              { day: "Day 2", time: "16:00 - 17:30", subject: "Control Systems Engineering", topic: "Bode Plot Stability Revision", type: "Revision" },
-              { day: "Day 3", time: "10:00 - 12:00", subject: "Power Systems & Protection", topic: "Timed Mock Test #1", type: "Mock Test" }
-            ],
-            auditLog: [
-              { time: new Date().toLocaleTimeString(), event: "Student submitted plan for Admin Review." }
-            ]
-          }
-        ],
+        studyPlans: [],
         settings: {
           distractingSites: ["youtube.com", "facebook.com", "instagram.com", "reddit.com"],
           warningMessage: "You are currently in a study session. Return to your study task.",
@@ -689,15 +454,30 @@
       };
     }
 
-    // Load from localStorage if available so Admin course uploads persist even in Demo mode
+    // Load from localStorage if available so Admin uploads & Mock Test entries persist
     function loadInitialState() {
       const def = createDefaultState();
       try {
         const savedCourses = localStorage.getItem('studyflow_global_courses');
+        const savedMockTests = localStorage.getItem('studyflow_global_mocktests');
         const savedProfileCourse = localStorage.getItem('studyflow_selected_course');
+        const savedTasks = localStorage.getItem('studyflow_local_tasks');
+        const savedSessions = localStorage.getItem('studyflow_local_sessions');
         if (savedCourses) {
           const parsed = JSON.parse(savedCourses);
           if (Array.isArray(parsed) && parsed.length > 0) def.courses = parsed;
+        }
+        if (savedMockTests) {
+          const parsedMT = JSON.parse(savedMockTests);
+          if (Array.isArray(parsedMT)) def.mockTests = parsedMT;
+        }
+        if (savedTasks) {
+          const parsedT = JSON.parse(savedTasks);
+          if (Array.isArray(parsedT)) def.tasks = parsedT;
+        }
+        if (savedSessions) {
+          const parsedS = JSON.parse(savedSessions);
+          if (Array.isArray(parsedS)) def.sessions = parsedS;
         }
         if (savedProfileCourse && def.courses.some(c => c.id === savedProfileCourse)) {
           def.profile.selectedCourseId = savedProfileCourse;
@@ -713,6 +493,55 @@
     let currentTab = 'dashboard';
     let authMode = 'signin';
     let charts = {};
+
+    // =========================================================================
+    // AUTOMATIC SYLLABUS PROGRESS CALCULATOR (ZERO MANUAL SLIDER NEEDED)
+    // =========================================================================
+    function computeSubjectAutoProgress(sub) {
+      if (!sub) return { pct: 0, breakdown: "No data" };
+      const topics = Array.isArray(sub.topics) ? sub.topics : [];
+      const subTasks = (appState.tasks || []).filter(t => t.subjectId === sub.id);
+      const subSessions = (appState.sessions || []).filter(s => s.subjectId === sub.id);
+
+      const completedTopics = topics.filter(tp => tp.completed).length;
+      const totalTopics = topics.length;
+
+      const completedTasks = subTasks.filter(t => t.completed).length;
+      const totalTasks = subTasks.length;
+
+      const loggedHours = subSessions.reduce((acc, s) => acc + (s.totalSeconds || 0) / 3600, 0);
+      const targetHours = Math.max(1, Number(sub.targetTotalHours || (sub.targetWeeklyHours || 8) * 3));
+
+      const signals = [];
+      if (totalTopics > 0) {
+        signals.push(completedTopics / totalTopics);
+      }
+      if (totalTasks > 0) {
+        signals.push(completedTasks / totalTasks);
+      }
+      if (loggedHours > 0 || (totalTopics === 0 && totalTasks === 0)) {
+        signals.push(Math.min(1, loggedHours / targetHours));
+      }
+
+      const rawRatio = signals.length ? (signals.reduce((a, b) => a + b, 0) / signals.length) : 0;
+      const pct = Math.min(100, Math.round(rawRatio * 100));
+
+      const parts = [];
+      if (totalTopics > 0) parts.push(`${completedTopics}/${totalTopics} topics`);
+      if (totalTasks > 0) parts.push(`${completedTasks}/${totalTasks} tasks`);
+      parts.push(`${loggedHours.toFixed(1)}/${targetHours}h`);
+
+      return {
+        pct,
+        completedTopics,
+        totalTopics,
+        completedTasks,
+        totalTasks,
+        loggedHours: Number(loggedHours.toFixed(1)),
+        targetHours,
+        breakdown: parts.join(' · ')
+      };
+    }
 
     // Active Course & Course-Scoped Helpers
     function getActiveCourse() {
@@ -734,17 +563,22 @@
 
     function getCourseTasks() {
       const cid = getActiveCourse().id;
-      return (appState.tasks || []).filter(t => !t.courseId || t.courseId === cid);
+      return (appState.tasks || []).filter(t => t.courseId === cid);
     }
 
     function getCourseSessions() {
       const cid = getActiveCourse().id;
-      return (appState.sessions || []).filter(s => !s.courseId || s.courseId === cid);
+      return (appState.sessions || []).filter(s => s.courseId === cid);
+    }
+
+    function getCourseMockTests() {
+      const cid = getActiveCourse().id;
+      return (appState.mockTests || []).filter(m => m.courseId === cid);
     }
 
     function getCoursePlans() {
       const cid = getActiveCourse().id;
-      return (appState.studyPlans || []).filter(p => !p.courseId || p.courseId === cid);
+      return (appState.studyPlans || []).filter(p => p.courseId === cid);
     }
 
     function syncHeaderCourseDropdown() {
@@ -772,7 +606,8 @@
       // Reset timer subject & topic to first subject of newly chosen course
       if (course.subjects.length > 0) {
         timerState.subjectId = course.subjects[0].id;
-        timerState.topic = `${course.subjects[0].name} — Core Practice`;
+        const firstTopic = (course.subjects[0].topics || [])[0];
+        timerState.topic = firstTopic ? firstTopic.name : `${course.subjects[0].name} — Core Study`;
       } else {
         timerState.subjectId = '';
         timerState.topic = 'General Study';
@@ -780,13 +615,13 @@
 
       saveState();
       syncHeaderCourseDropdown();
-      showToast(`Switched course to ${course.name}. All targets & subjects updated.`, "success");
+      showToast(`Switched course to ${course.name}. All subjects, tasks & mock tests updated.`, "success");
       renderCurrentTab();
     };
 
     // To-Do View State
-    let todoFilter = 'Today'; // Today, Yesterday, This Week, Previous Week, This Month, Custom, All
-    let todoStatusFilter = 'All'; // All, Completed, Pending, Missed
+    let todoFilter = 'Today';
+    let todoStatusFilter = 'All';
     let todoSelectedDate = TODAY;
     let calendarMonth = new Date().getMonth();
     let calendarYear = new Date().getFullYear();
@@ -798,10 +633,10 @@
       active: false,
       paused: false,
       monitoringPaused: false,
-      mode: 'pomodoro25', // pomodoro25, pomodoro50, custom
+      mode: 'pomodoro25',
       plannedMinutes: 25,
       subjectId: getActiveSubjects()[0]?.id || '',
-      topic: getActiveSubjects()[0] ? `${getActiveSubjects()[0].name} — Core Practice` : 'Focused Study',
+      topic: '',
       notes: '',
       totalSeconds: 0,
       pausedSeconds: 0,
@@ -820,48 +655,68 @@
     // =========================================================================
     // 4. FIREBASE AUTH & REALTIME DATABASE SYNC
     // =========================================================================
-    async function saveGlobalCoursesToFirebase() {
+    async function saveGlobalAdminDataToFirebase() {
       try {
         localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses));
+        localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests));
       } catch (e) {}
       if (db) {
         try {
           await set(ref(db, 'studyflow/courses'), appState.courses);
+          await set(ref(db, 'studyflow/mockTests'), appState.mockTests);
         } catch (err) {
-          console.warn("Firebase global courses write notice:", err.message);
+          console.warn("Firebase global write notice:", err.message);
         }
       }
     }
 
-    async function loadGlobalCoursesFromFirebase() {
+    async function loadGlobalAdminDataFromFirebase() {
       if (!db) return;
       try {
-        const snap = await get(ref(db, 'studyflow/courses'));
-        if (snap.exists()) {
-          const remoteCourses = snap.val();
+        const [cSnap, mSnap] = await Promise.all([
+          get(ref(db, 'studyflow/courses')),
+          get(ref(db, 'studyflow/mockTests'))
+        ]);
+        let updated = false;
+        if (cSnap.exists()) {
+          const remoteCourses = cSnap.val();
           if (Array.isArray(remoteCourses) && remoteCourses.length > 0) {
             appState.courses = remoteCourses;
             try { localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses)); } catch (e) {}
-            syncHeaderCourseDropdown();
-            renderCurrentTab();
+            updated = true;
           }
         }
+        if (mSnap.exists()) {
+          const remoteMT = mSnap.val();
+          if (Array.isArray(remoteMT)) {
+            appState.mockTests = remoteMT;
+            try { localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests)); } catch (e) {}
+            updated = true;
+          }
+        }
+        if (updated) {
+          syncHeaderCourseDropdown();
+          renderCurrentTab();
+        }
       } catch (err) {
-        console.warn("Firebase global courses read notice:", err.message);
+        console.warn("Firebase global read notice:", err.message);
       }
     }
 
     async function saveState() {
       try {
         localStorage.setItem('studyflow_global_courses', JSON.stringify(appState.courses));
+        localStorage.setItem('studyflow_global_mocktests', JSON.stringify(appState.mockTests));
         localStorage.setItem('studyflow_selected_course', appState.profile.selectedCourseId);
+        localStorage.setItem('studyflow_local_tasks', JSON.stringify(appState.tasks));
+        localStorage.setItem('studyflow_local_sessions', JSON.stringify(appState.sessions));
       } catch (e) {}
       if (currentUser && db) {
         try {
           await set(ref(db, `users/${currentUser.uid}/studyflow`), appState);
           updateSyncBadge('synced');
         } catch (err) {
-          console.warn("Firebase write error (likely security rules):", err.message);
+          console.warn("Firebase write error:", err.message);
           updateSyncBadge('demo');
         }
       }
@@ -906,6 +761,7 @@
                 courses: (loaded.courses && loaded.courses.length) ? loaded.courses : appState.courses,
                 tasks: loaded.tasks || [],
                 sessions: loaded.sessions || [],
+                mockTests: loaded.mockTests || appState.mockTests,
                 studyPlans: loaded.studyPlans || []
               };
             } else {
@@ -913,7 +769,7 @@
               appState.profile.email = user.email;
               await saveState();
             }
-            await loadGlobalCoursesFromFirebase();
+            await loadGlobalAdminDataFromFirebase();
             syncHeaderCourseDropdown();
             updateSyncBadge('synced');
             showToast(`Signed in as ${displayName}. Cloud sync active.`, 'success');
@@ -1018,12 +874,13 @@
     };
 
     const TAB_META = {
-      dashboard: { title: 'Dashboard Overview', subtitle: 'Course-specific performance, focus telemetry, and AI recommendations' },
-      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Manage course tasks, track historical dates, and preserve completion records' },
-      focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Active session timer, Chrome Extension bridge, and focus analytics' },
-      planner: { title: 'AI Adaptive Study Planner', subtitle: 'Intelligent scheduling prioritizing weak course subjects, exams, and missed tasks' },
-      admin: { title: 'Admin Review & Course Curriculum Manager', subtitle: 'Upload course-wise subjects & parameters, review student plans, and configure AI fallback' },
-      subjects: { title: 'Course Notes, Drive Links & Settings', subtitle: 'Manage course syllabus progress, notes, Drive links, and distraction rules' }
+      dashboard: { title: 'Dashboard Overview', subtitle: 'Course-specific performance, automatic syllabus progress, and mock test insights' },
+      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Dropdown-assisted task scheduling, historical dates, and completion history' },
+      focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Dropdown topic selection, active timer, and Chrome Extension distraction monitor' },
+      mocktests: { title: 'Mock Tests & Post-Exam Marks Entry', subtitle: 'Admin-scheduled external mock tests, score entry, and auto-calculated question analytics' },
+      planner: { title: 'AI Adaptive Study Planner', subtitle: 'Intelligent scheduling prioritizing weak subjects, upcoming exams, and missed tasks' },
+      admin: { title: 'Admin Course & Mock Test Manager', subtitle: 'Upload course subjects & syllabus topics, schedule mock tests, and review study plans' },
+      subjects: { title: 'Automatic Syllabus, Notes & Settings', subtitle: 'Real-time automatic syllabus progress, topic checklists, Drive links, and distraction rules' }
     };
 
     window.switchTab = (tab) => {
@@ -1055,6 +912,7 @@
       if (currentTab === 'dashboard') renderDashboard();
       else if (currentTab === 'todo') renderTodo();
       else if (currentTab === 'focus') renderFocus();
+      else if (currentTab === 'mocktests') renderMockTests();
       else if (currentTab === 'planner') renderPlanner();
       else if (currentTab === 'admin') renderAdmin();
       else if (currentTab === 'subjects') renderSubjects();
@@ -1065,20 +923,33 @@
     function updateAdminBadge() {
       const pending = appState.studyPlans.filter(p => p.status === 'Pending Review').length;
       const badge = document.getElementById('nav-admin-badge');
-      if (pending > 0) {
-        badge.textContent = pending;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
+      if (badge) {
+        if (pending > 0) {
+          badge.textContent = pending;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      const pendingMocks = getCourseMockTests().filter(m => m.status !== 'Completed').length;
+      const mockBadge = document.getElementById('nav-mock-badge');
+      if (mockBadge) {
+        if (pendingMocks > 0) {
+          mockBadge.textContent = pendingMocks;
+          mockBadge.classList.remove('hidden');
+        } else {
+          mockBadge.classList.add('hidden');
+        }
       }
     }
 
     function getSubject(id) {
+      if (id === 'FULL') return { name: 'Full Syllabus Mock', code: 'FULL', color: '#1E3A8A', topics: [] };
       for (const c of appState.courses) {
         const found = (c.subjects || []).find(s => s.id === id);
         if (found) return found;
       }
-      return { name: 'General', code: 'GEN', color: '#64748B' };
+      return { name: 'General Study', code: 'GEN', color: '#64748B', topics: [] };
     }
 
     // =========================================================================
@@ -1089,6 +960,7 @@
       const courseSubjects = getActiveSubjects();
       const courseTasks = getCourseTasks();
       const courseSessions = getCourseSessions();
+      const courseMocks = getCourseMockTests();
 
       const completedTasks = courseTasks.filter(t => t.completed).length;
       const pendingTasks = courseTasks.filter(t => !t.completed && t.scheduledDate >= TODAY).length;
@@ -1102,26 +974,37 @@
         : 100;
       const focusTarget = course.focusTargetPct || 90;
 
+      // Compute automatic syllabus progress for every subject
+      const subjectsWithProgress = courseSubjects.map(sub => ({
+        ...sub,
+        auto: computeSubjectAutoProgress(sub)
+      }));
+
       // AI Recommendations tailored to selected course
-      const weakSubjects = [...courseSubjects].sort((a, b) => a.syllabusPct - b.syllabusPct).slice(0, 2);
+      const weakSubjects = [...subjectsWithProgress].sort((a, b) => a.auto.pct - b.auto.pct).slice(0, 2);
       const upcomingExams = [...courseSubjects]
         .filter(s => s.examDate)
         .map(s => ({ ...s, daysLeft: daysBetween(TODAY, s.examDate) }))
         .sort((a, b) => a.daysLeft - b.daysLeft);
 
+      const pendingMocks = courseMocks.filter(m => m.status !== 'Completed');
+
       const recs = [];
       if (weakSubjects.length > 0) {
-        recs.push(`For <strong>${course.name}</strong>, prioritize <strong>${weakSubjects[0].name}</strong> (${weakSubjects[0].syllabusPct}% syllabus completed, target ${weakSubjects[0].targetWeeklyHours || 8}h/week).`);
+        recs.push(`For <strong>${course.name}</strong>, prioritize <strong>${weakSubjects[0].name}</strong> (auto syllabus progress: <strong>${weakSubjects[0].auto.pct}%</strong> — ${weakSubjects[0].auto.breakdown}).`);
       } else {
-        recs.push(`No subjects uploaded yet for <strong>${course.name}</strong>. Use the Admin Course Manager to upload course subjects.`);
+        recs.push(`Course <strong>${course.name}</strong> currently has blank subjects. Go to <strong>Admin & Course Manager</strong> to add subjects & syllabus topics.`);
+      }
+      if (pendingMocks.length > 0) {
+        recs.push(`You have <strong>${pendingMocks.length} scheduled mock test(s)</strong> (next: <strong>${pendingMocks[0].name}</strong> on ${pendingMocks[0].scheduledDate}). Enter marks after completing on the test portal.`);
       }
       if (missedTasks > 0) {
-        recs.push(`You have <strong>${missedTasks} missed task(s)</strong> in ${course.code}. Use the AI Adaptive Planner to reschedule them automatically.`);
+        recs.push(`You have <strong>${missedTasks} missed task(s)</strong> in ${course.code}. Use the AI Adaptive Planner to reschedule them.`);
       }
       if (avgFocus < focusTarget) {
-        recs.push(`Your course focus is <strong>${avgFocus}%</strong> (below ${course.code} target of <strong>${focusTarget}%</strong>). Enable strict distraction monitoring.`);
+        recs.push(`Course focus is <strong>${avgFocus}%</strong> (below ${course.code} target of <strong>${focusTarget}%</strong>).`);
       } else {
-        recs.push(`Exceeding ${course.code} focus target (${avgFocus}% vs ${focusTarget}% goal)! Keep up your ${appState.profile.streakDays}-day streak.`);
+        recs.push(`Focus score at <strong>${avgFocus}%</strong> (target ${focusTarget}%). Keep building your study momentum!`);
       }
 
       const main = document.getElementById('main-view');
@@ -1132,12 +1015,17 @@
             <span class="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-bold">${course.code}</span>
             <div>
               <h2 class="text-sm font-bold text-slate-900">${course.name}</h2>
-              <p class="text-[11px] text-slate-500">${courseSubjects.length} Enrolled Subjects · Daily Target: ${course.dailyGoalHours}h · Focus Benchmark: ${focusTarget}%</p>
+              <p class="text-[11px] text-slate-500">${courseSubjects.length} Subjects · Daily Target: ${course.dailyGoalHours}h · Focus Benchmark: ${focusTarget}% · ${courseMocks.length} Mock Tests</p>
             </div>
           </div>
-          <button onclick="switchTab('admin')" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
-            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Manage Course Subjects
-          </button>
+          <div class="flex items-center gap-3">
+            <button onclick="switchTab('mocktests')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Mock Tests (${courseMocks.length})
+            </button>
+            <button onclick="switchTab('admin')" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+              <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> Manage Course
+            </button>
+          </div>
         </div>
 
         <!-- KPI Grid -->
@@ -1182,16 +1070,22 @@
             <p class="text-[11px] text-slate-400 mt-2">Across ${courseSessions.length} ${course.code} study sessions</p>
           </div>
 
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-300 transition" onclick="switchTab('mocktests')">
             <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Study Streak</span>
-              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="flame" class="w-4 h-4"></i></div>
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Mock Test Avg</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></div>
             </div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-bold text-slate-900">${appState.profile.streakDays} Days</span>
-              <span class="text-xs text-emerald-600 font-semibold">Active</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-2">Consistent daily academic engagement</p>
+            ${(() => {
+              const completedM = courseMocks.filter(m => m.status === 'Completed' && m.result);
+              const avgAcc = completedM.length ? Math.round(completedM.reduce((a, m) => a + m.result.accuracyPct, 0) / completedM.length) : 0;
+              return `
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl font-bold text-slate-900">${completedM.length ? avgAcc + '% Acc' : 'No Scores'}</span>
+                  <span class="text-xs text-blue-600 font-semibold">${completedM.length}/${courseMocks.length} Done</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2">Click to enter external test marks</p>
+              `;
+            })()}
           </div>
         </div>
 
@@ -1217,40 +1111,58 @@
           </div>
         </div>
 
-        <!-- Bottom Row: Subject Progress, Upcoming Exams, AI Recommendations -->
+        <!-- Bottom Row: Automatic Subject Progress, Upcoming Exams & Mock Tests, AI Recommendations -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Subject Progress -->
+          <!-- Automatic Subject Progress -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
-              <h2 class="text-sm font-bold text-slate-900">Subject-Wise Progress</h2>
-              <button onclick="switchTab('subjects')" class="text-xs text-blue-600 hover:underline font-medium">Notes & Syllabus</button>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Auto Syllabus Progress</h2>
+                <p class="text-[11px] text-slate-400">Calculated automatically from topics, tasks & hours</p>
+              </div>
+              <button onclick="switchTab('subjects')" class="text-xs text-blue-600 hover:underline font-medium">Details</button>
             </div>
             <div class="space-y-4">
-              ${courseSubjects.length ? courseSubjects.map(sub => {
-                const subMins = courseSessions.filter(s => s.subjectId === sub.id).reduce((a, b) => a + Math.round(b.totalSeconds / 60), 0);
-                return `
-                  <div>
-                    <div class="flex items-center justify-between text-xs mb-1.5">
-                      <span class="font-semibold text-slate-800 truncate pr-2">${sub.name}</span>
-                      <span class="text-slate-500 shrink-0">${sub.syllabusPct}% · ${formatMinsToHrs(subMins)} / ${sub.targetWeeklyHours || 8}h wk</span>
-                    </div>
-                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div class="h-full rounded-full transition-all" style="width:${sub.syllabusPct}%; background-color:${sub.color}"></div>
-                    </div>
+              ${subjectsWithProgress.length ? subjectsWithProgress.map(sub => `
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="font-semibold text-slate-800 truncate pr-2">${sub.name}</span>
+                    <span class="font-bold text-blue-600 shrink-0">${sub.auto.pct}%</span>
                   </div>
-                `;
-              }).join('') : '<p class="text-xs text-slate-400">No subjects configured for this course yet.</p>'}
+                  <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:${sub.auto.pct}%; background-color:${sub.color}"></div>
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-1">${sub.auto.breakdown}</p>
+                </div>
+              `).join('') : `
+                <div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
+                  <p class="text-xs text-slate-500">No subjects added yet for ${course.code}.</p>
+                  <button onclick="switchTab('admin')" class="px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg">+ Add Subjects in Admin</button>
+                </div>
+              `}
             </div>
           </div>
 
-          <!-- Upcoming Exams -->
+          <!-- Upcoming Exams & Admin Mock Tests -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between mb-4">
-              <h2 class="text-sm font-bold text-slate-900">Upcoming Examination Dates</h2>
-              <i data-lucide="calendar-clock" class="w-4 h-4 text-slate-400"></i>
+              <h2 class="text-sm font-bold text-slate-900">Exams & Scheduled Mock Tests</h2>
+              <button onclick="switchTab('mocktests')" class="text-xs text-blue-600 hover:underline font-medium">All Mocks</button>
             </div>
-            <div class="space-y-3">
-              ${upcomingExams.length ? upcomingExams.map(ex => {
+            <div class="space-y-2.5">
+              ${courseMocks.slice(0, 2).map(m => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                  <div class="min-w-0 pr-2">
+                    <p class="text-xs font-bold text-indigo-950 truncate">📝 ${m.name}</p>
+                    <p class="text-[11px] text-indigo-700">${getSubject(m.subjectId).name} · ${m.scheduledDate}</p>
+                  </div>
+                  ${m.status === 'Completed' && m.result
+                    ? `<span class="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-100 text-emerald-800 shrink-0">${m.result.marksObtained}/${m.result.fullMarks}</span>`
+                    : `<button onclick="openMockResultModal('${m.id}')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shrink-0">Enter Marks</button>`
+                  }
+                </div>
+              `).join('')}
+              ${upcomingExams.map(ex => {
                 const badgeColor = ex.daysLeft <= 10 ? 'bg-red-50 text-red-700 border-red-200' : ex.daysLeft <= 20 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
                 return `
                   <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -1263,7 +1175,8 @@
                     </span>
                   </div>
                 `;
-              }).join('') : '<p class="text-xs text-slate-400">No upcoming exam dates scheduled.</p>'}
+              }).join('')}
+              ${(!courseMocks.length && !upcomingExams.length) ? '<p class="text-xs text-slate-400">No upcoming exam dates or mock tests scheduled.</p>' : ''}
             </div>
           </div>
 
@@ -1294,7 +1207,7 @@
         days.push(dStr.slice(5));
         plannedData.push(course.dailyGoalHours);
         const mins = courseSessions.filter(s => s.date === dStr).reduce((a, b) => a + b.totalSeconds / 3600, 0);
-        actualData.push(Number(mins.toFixed(2)) || (i === 0 ? 0.8 : Number(((course.dailyGoalHours * 0.55) + (i % 3) * 0.6).toFixed(1))));
+        actualData.push(Number(mins.toFixed(2)));
       }
 
       charts.weeklyProd = new Chart(document.getElementById('chart-weekly-prod'), {
@@ -1595,44 +1508,67 @@
     window.openTaskModal = (taskId = null, defaultDate = TODAY) => {
       const t = taskId ? appState.tasks.find(x => x.id === taskId) : null;
       const courseSubjects = getActiveSubjects();
+      const initialSubId = t ? t.subjectId : (courseSubjects[0]?.id || '__OTHER__');
+      const isCustomSub = !courseSubjects.some(s => s.id === initialSubId);
+
+      // Build smart dropdown options from subject topics + standard templates
+      const initialSub = courseSubjects.find(s => s.id === initialSubId);
+      const topicOptions = (initialSub?.topics || []).map(tp => tp.name);
+      const allPresets = [...topicOptions, ...STANDARD_TASK_TEMPLATES];
+      const isCustomTitle = t && !allPresets.includes(t.title);
+
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-slate-900">${t ? 'Edit Task' : 'Create New Task'} (${getActiveCourse().code})</h3>
+          <h3 class="text-base font-bold text-slate-900">${t ? 'Edit Task' : 'Create Task (Dropdown Quick-Select)'} — ${getActiveCourse().code}</h3>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form onsubmit="saveTaskForm(event, '${t ? t.id : ''}')" class="space-y-3.5 text-xs">
+          <!-- Step 1: Subject Dropdown or Other -->
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Task Title *</label>
-            <input type="text" id="tf-title" required value="${t ? t.title : ''}" placeholder="e.g., Complete Chapter Notes" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+            <label class="block font-semibold text-slate-700 mb-1">1. Select Course Subject *</label>
+            <select id="tf-subject-select" onchange="onTaskSubjectDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+              ${courseSubjects.map(s => `<option value="${s.id}" ${initialSubId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
+              <option value="__OTHER__" ${isCustomSub ? 'selected' : ''}>Other (Type custom subject...)</option>
+            </select>
+            <input type="text" id="tf-subject-custom" value="${isCustomSub && t ? (t.customSubjectName || '') : ''}" placeholder="Enter custom subject name..." class="${isCustomSub ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
+
+          <!-- Step 2: Task / Topic Dropdown or Other -->
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Description</label>
-            <textarea id="tf-desc" rows="2" placeholder="Optional details..." class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">${t ? t.description : ''}</textarea>
+            <label class="block font-semibold text-slate-700 mb-1">2. Select Study Task / Syllabus Topic *</label>
+            <select id="tf-title-select" onchange="onTaskTitleDropdownChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+              ${topicOptions.length ? `<optgroup label="Syllabus Topics">${topicOptions.map(tp => `<option value="${tp}" ${t && t.title === tp ? 'selected' : ''}>📘 ${tp}</option>`).join('')}</optgroup>` : ''}
+              <optgroup label="Standard Study Actions">
+                ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}" ${t && t.title === tpl ? 'selected' : ''}>${tpl}</option>`).join('')}
+              </optgroup>
+              <option value="__OTHER__" ${isCustomTitle ? 'selected' : ''}>Other (Type custom task...)</option>
+            </select>
+            <input type="text" id="tf-title-custom" value="${isCustomTitle ? t.title : ''}" placeholder="Type custom task title..." class="${isCustomTitle ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
+
           <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Course Subject</label>
-              <select id="tf-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                ${courseSubjects.length ? courseSubjects.map(s => `<option value="${s.id}" ${t && t.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('') : '<option value="">General</option>'}
-              </select>
-            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Category</label>
               <select id="tf-category" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 ${['Study', 'Revision', 'Assignment', 'Exam', 'Personal', 'Other'].map(c => `<option ${t && t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
             </div>
-          </div>
-          <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Priority</label>
               <select id="tf-priority" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
                 ${['High', 'Medium', 'Low'].map(p => `<option ${t && t.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
               </select>
             </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Scheduled Date</label>
               <input type="date" id="tf-date" required value="${t ? t.scheduledDate : defaultDate}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Deadline</label>
+              <input type="date" id="tf-deadline" value="${t ? t.deadline : defaultDate}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Recurring</label>
@@ -1641,16 +1577,18 @@
               </select>
             </div>
           </div>
+
           <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Deadline</label>
-              <input type="date" id="tf-deadline" value="${t ? t.deadline : defaultDate}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Reminder Time</label>
               <input type="time" id="tf-reminder" value="${t ? t.reminder : ''}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
             </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Quick Note (Optional)</label>
+              <input type="text" id="tf-desc" value="${t ? t.description : ''}" placeholder="Optional short note..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
           </div>
+
           <div class="pt-3 flex justify-end gap-2">
             <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold">Cancel</button>
             <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Task</button>
@@ -1659,14 +1597,46 @@
       `);
     };
 
+    window.onTaskSubjectDropdownChange = (val) => {
+      const customSubInp = document.getElementById('tf-subject-custom');
+      const titleSel = document.getElementById('tf-title-select');
+      if (customSubInp) customSubInp.classList.toggle('hidden', val !== '__OTHER__');
+
+      if (titleSel) {
+        const sub = getActiveSubjects().find(s => s.id === val);
+        const topics = (sub?.topics || []).map(tp => tp.name);
+        titleSel.innerHTML = `
+          ${topics.length ? `<optgroup label="Syllabus Topics">${topics.map(tp => `<option value="${tp}">📘 ${tp}</option>`).join('')}</optgroup>` : ''}
+          <optgroup label="Standard Study Actions">
+            ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}">${tpl}</option>`).join('')}
+          </optgroup>
+          <option value="__OTHER__">Other (Type custom task...)</option>
+        `;
+        onTaskTitleDropdownChange(titleSel.value);
+      }
+    };
+
+    window.onTaskTitleDropdownChange = (val) => {
+      const customTitleInp = document.getElementById('tf-title-custom');
+      if (customTitleInp) customTitleInp.classList.toggle('hidden', val !== '__OTHER__');
+    };
+
     window.saveTaskForm = (e, existingId) => {
       e.preventDefault();
+      const subSel = document.getElementById('tf-subject-select').value;
+      const customSub = document.getElementById('tf-subject-custom').value.trim();
+      const titleSel = document.getElementById('tf-title-select').value;
+      const customTitle = document.getElementById('tf-title-custom').value.trim();
+
+      const finalTitle = titleSel === '__OTHER__' ? (customTitle || 'Custom Study Task') : titleSel;
+
       const payload = {
         id: existingId || uid(),
         courseId: getActiveCourse().id,
-        title: document.getElementById('tf-title').value.trim(),
+        title: finalTitle,
         description: document.getElementById('tf-desc').value.trim(),
-        subjectId: document.getElementById('tf-subject').value,
+        subjectId: subSel,
+        customSubjectName: subSel === '__OTHER__' ? (customSub || 'General') : '',
         category: document.getElementById('tf-category').value,
         priority: document.getElementById('tf-priority').value,
         scheduledDate: document.getElementById('tf-date').value,
@@ -1688,7 +1658,7 @@
       }
       saveState();
       closeCustomModal();
-      showToast(existingId ? "Task updated." : "Task added to schedule.", "success");
+      showToast(existingId ? "Task updated." : "Task added & syllabus progress updated.", "success");
       renderCurrentTab();
     };
 
@@ -1771,8 +1741,12 @@
 
     window.startFocusSession = () => {
       if (timerState.active) return;
-      timerState.subjectId = document.getElementById('focus-subject')?.value || timerState.subjectId;
-      timerState.topic = document.getElementById('focus-topic')?.value || 'Focused Study';
+      const subSel = document.getElementById('focus-subject-select')?.value || timerState.subjectId;
+      const topicSel = document.getElementById('focus-topic-select')?.value || '';
+      const customTopic = document.getElementById('focus-topic-custom')?.value.trim() || '';
+
+      timerState.subjectId = subSel;
+      timerState.topic = topicSel === '__OTHER__' ? (customTopic || 'Focused Study') : (topicSel || 'Focused Study');
       timerState.notes = document.getElementById('focus-notes')?.value || '';
       timerState.active = true;
       timerState.paused = false;
@@ -1906,9 +1880,14 @@
       const course = getActiveCourse();
       const courseSubjects = getActiveSubjects();
       const courseSessions = getCourseSessions();
-      if (!courseSubjects.some(s => s.id === timerState.subjectId) && courseSubjects.length > 0) {
-        timerState.subjectId = courseSubjects[0].id;
+      if (!courseSubjects.some(s => s.id === timerState.subjectId) && timerState.subjectId !== '__OTHER__') {
+        timerState.subjectId = courseSubjects[0]?.id || '__OTHER__';
       }
+
+      const activeSubObj = courseSubjects.find(s => s.id === timerState.subjectId);
+      const subTopics = (activeSubObj?.topics || []).map(t => t.name);
+      const focusPresets = [...subTopics, ...STANDARD_TASK_TEMPLATES];
+      const currentTopicIsCustom = timerState.topic && !focusPresets.includes(timerState.topic);
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
@@ -1972,145 +1951,330 @@
               </div>
             </div>
 
-            <!-- Session Configuration -->
+            <!-- Dropdown-First Session Configuration (Zero Typing Needed Unless "Other") -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Subject (${course.code})</label>
-                <select id="focus-subject" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                  ${courseSubjects.length ? courseSubjects.map(s => `<option value="${s.id}" ${timerState.subjectId === s.id ? 'selected' : ''}>${s.name}</option>`).join('') : '<option value="">General</option>'}
+                <label class="block font-semibold text-slate-700 mb-1">Select Subject (${course.code})</label>
+                <select id="focus-subject-select" onchange="onFocusSubjectDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+                  ${courseSubjects.map(s => `<option value="${s.id}" ${timerState.subjectId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
+                  <option value="__OTHER__" ${timerState.subjectId === '__OTHER__' ? 'selected' : ''}>Other (General Study)</option>
                 </select>
               </div>
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Topic</label>
-                <input type="text" id="focus-topic" value="${timerState.topic}" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                <label class="block font-semibold text-slate-700 mb-1">Select Syllabus Topic / Method</label>
+                <select id="focus-topic-select" onchange="onFocusTopicDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+                  ${subTopics.length ? `<optgroup label="Syllabus Topics">${subTopics.map(tp => `<option value="${tp}" ${timerState.topic === tp ? 'selected' : ''}>📘 ${tp}</option>`).join('')}</optgroup>` : ''}
+                  <optgroup label="Study Method">
+                    ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}" ${timerState.topic === tpl ? 'selected' : ''}>${tpl}</option>`).join('')}
+                  </optgroup>
+                  <option value="__OTHER__" ${currentTopicIsCustom ? 'selected' : ''}>Other (Type custom topic...)</option>
+                </select>
+                <input type="text" id="focus-topic-custom" value="${currentTopicIsCustom ? timerState.topic : ''}" ${timerState.active ? 'disabled' : ''} placeholder="Type custom topic..." class="${currentTopicIsCustom ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block font-semibold text-slate-700 mb-1">Session Notes</label>
+                <label class="block font-semibold text-slate-700 mb-1">Session Notes (Optional)</label>
                 <textarea id="focus-notes" rows="2" placeholder="Jot down key takeaways or blockers..." class="w-full px-3 py-2 border border-slate-200 rounded-xl">${timerState.notes}</textarea>
               </div>
             </div>
           </div>
+    window.onFocusSubjectDropdownChange = (val) => {
+      timerState.subjectId = val;
+      const sub = getActiveSubjects().find(s => s.id === val);
+      const firstTopic = (sub?.topics || [])[0];
+      timerState.topic = firstTopic ? firstTopic.name : STANDARD_TASK_TEMPLATES[0];
+      renderFocus();
+      lucide.createIcons();
+    };
 
-          <!-- Right: Distraction Monitor Controls -->
-          <div class="space-y-6">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold text-slate-900">Distraction Monitor</h2>
-                <button onclick="toggleMonitoringPause()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${timerState.monitoringPaused ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
-                  ${timerState.monitoringPaused ? 'Monitoring Paused' : 'Monitoring Active'}
-                </button>
-              </div>
-              <p class="text-xs text-slate-500">
-                Monitored websites during active sessions. Only records tab visits detected while a session is running.
-              </p>
-              <div class="flex flex-wrap gap-1.5">
-                ${appState.settings.distractingSites.map(site => `
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">
-                    ${site}
-                    <button onclick="removeDistractingSite('${site}')" class="text-slate-400 hover:text-red-600">×</button>
-                  </span>
-                `).join('')}
-              </div>
-              <div class="flex gap-2">
-                <input type="text" id="new-dist-site" placeholder="e.g., twitter.com" class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl" />
-                <button onclick="addDistractingSite()" class="px-3 py-1.5 bg-navy-900 text-white text-xs font-semibold rounded-xl">Add</button>
-              </div>
-              <button onclick="triggerTestDistraction()" class="w-full py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2">
-                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Test Distraction Alert
-              </button>
-            </div>
+    window.onFocusTopicDropdownChange = (val) => {
+      const inp = document.getElementById('focus-topic-custom');
+      if (inp) inp.classList.toggle('hidden', val !== '__OTHER__');
+      if (val !== '__OTHER__') timerState.topic = val;
+    };
 
-            <!-- Subject Focus Chart -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <h2 class="text-sm font-bold text-slate-900 mb-3">Subject-Wise Focus (%)</h2>
-              <div class="h-44"><canvas id="chart-sub-focus"></canvas></div>
-            </div>
+    // =========================================================================
+    // 8B. MODULE: MOCK TESTS & POST-EXAM MARKS ENTRY (ADMIN SCHEDULE + AUTO CALC)
+    // =========================================================================
+    function renderMockTests() {
+      const course = getActiveCourse();
+      const courseMocks = getCourseMockTests();
+      const completedMocks = courseMocks.filter(m => m.status === 'Completed' && m.result);
+
+      const avgAccuracy = completedMocks.length
+        ? (completedMocks.reduce((a, m) => a + Number(m.result.accuracyPct || 0), 0) / completedMocks.length).toFixed(1)
+        : 0;
+      const avgScorePct = completedMocks.length
+        ? (completedMocks.reduce((a, m) => a + Number(m.result.scorePct || 0), 0) / completedMocks.length).toFixed(1)
+        : 0;
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <!-- Top Info & Summary KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Scheduled Mocks (${course.code})</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${courseMocks.length}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Scheduled exclusively by Admin</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Exams Attempted</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">${completedMocks.length}</p>
+            <p class="text-[11px] text-slate-400 mt-1">${courseMocks.length - completedMocks.length} awaiting marks entry</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Average Score %</p>
+            <p class="text-2xl font-bold text-blue-600 mt-1">${avgScorePct}%</p>
+            <p class="text-[11px] text-slate-400 mt-1">Across submitted external tests</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Average Accuracy %</p>
+            <p class="text-2xl font-bold text-indigo-600 mt-1">${avgAccuracy}%</p>
+            <p class="text-[11px] text-slate-400 mt-1">Auto-calculates incorrect & skipped</p>
           </div>
         </div>
 
-        <!-- Session History Table -->
+        <!-- Performance Trend Chart (if completed mocks exist) -->
+        ${completedMocks.length ? `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Mock Test Score % vs Accuracy % Trend</h2>
+                <p class="text-xs text-slate-500">Post-exam telemetry logged from external test portals</p>
+              </div>
+            </div>
+            <div class="h-56"><canvas id="chart-mock-trend"></canvas></div>
+          </div>
+        ` : ''}
+
+        <!-- Mock Test Schedule & Marks Entry Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-5 border-b border-slate-100">
-            <h2 class="text-sm font-bold text-slate-900">Saved Study Session History (${course.name})</h2>
+          <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Admin-Scheduled Mock Tests & Score Ledger (${course.name})</h2>
+              <p class="text-xs text-slate-500">Take the exam on your external test portal, then click <strong>Enter Exam Marks</strong> to log results.</p>
+            </div>
+            <button onclick="switchTab('admin')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+              Admin: Schedule Mock Test
+            </button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
                 <tr>
-                  <th class="px-5 py-3">Date</th>
-                  <th class="px-5 py-3">Subject & Topic</th>
-                  <th class="px-5 py-3">Total Time</th>
-                  <th class="px-5 py-3">Distractions</th>
-                  <th class="px-5 py-3">Focus %</th>
+                  <th class="px-4 py-3">Mock Test Name & Date</th>
+                  <th class="px-4 py-3">Scope</th>
+                  <th class="px-4 py-3">Marks / Full</th>
+                  <th class="px-4 py-3">Total / Attempted</th>
+                  <th class="px-4 py-3">Auto Skipped</th>
+                  <th class="px-4 py-3">Auto Incorrect</th>
+                  <th class="px-4 py-3">Accuracy %</th>
+                  <th class="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${courseSessions.map(s => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-5 py-3.5 font-medium text-slate-600">${s.date}</td>
-                    <td class="px-5 py-3.5">
-                      <p class="font-bold text-slate-900">${getSubject(s.subjectId).name}</p>
-                      <p class="text-slate-500">${s.topic}</p>
-                    </td>
-                    <td class="px-5 py-3.5 font-semibold">${formatDuration(s.totalSeconds)}</td>
-                    <td class="px-5 py-3.5 text-red-600">${s.distractions.length} (${formatDuration(s.distractionSeconds)})</td>
-                    <td class="px-5 py-3.5">
-                      <span class="px-2.5 py-1 rounded-full font-bold ${s.focusPct >= (course.focusTargetPct || 90) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${s.focusPct}%</span>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${courseMocks.length ? courseMocks.map(m => {
+                  const r = m.result;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3.5">
+                        <p class="font-bold text-slate-900">${m.name}</p>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                          <span>📅 ${m.scheduledDate}</span>
+                          ${m.portalUrl ? `<a href="${m.portalUrl}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-semibold">Open Test Portal ↗</a>` : ''}
+                        </div>
+                      </td>
+                      <td class="px-4 py-3.5 font-medium text-slate-700">${getSubject(m.subjectId).name}</td>
+                      <td class="px-4 py-3.5 font-bold ${r ? 'text-slate-900' : 'text-slate-400'}">
+                        ${r ? `${r.marksObtained} / ${r.fullMarks} <span class="text-[11px] font-normal text-slate-500">(${r.scorePct}%)</span>` : '—'}
+                      </td>
+                      <td class="px-4 py-3.5 text-slate-700">
+                        ${r ? `${r.totalQn} Qn / <strong>${r.attemptedQn}</strong> Att` : '—'}
+                      </td>
+                      <td class="px-4 py-3.5">
+                        ${r ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">${r.skippedQn} Skipped</span>` : '—'}
+                      </td>
+                      <td class="px-4 py-3.5">
+                        ${r ? `<span class="px-2 py-0.5 rounded bg-red-50 text-red-700 font-bold">${r.incorrectQn} Incorrect</span> <span class="text-[10px] text-slate-400">(${r.correctQn} ✓)</span>` : '—'}
+                      </td>
+                      <td class="px-4 py-3.5">
+                        ${r ? `<span class="px-2.5 py-1 rounded-full font-bold ${r.accuracyPct >= 80 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${r.accuracyPct}%</span>` : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">Pending</span>'}
+                      </td>
+                      <td class="px-4 py-3.5 text-right">
+                        <button onclick="openMockResultModal('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${r ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-blue-600 hover:bg-blue-700 text-white'}">
+                          ${r ? 'Edit Marks' : 'Enter Exam Marks'}
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No mock tests scheduled for ${course.name} yet. Only Admin can schedule mock tests.</td></tr>
+                `}
               </tbody>
             </table>
           </div>
         </div>
       `;
 
-      // Render Subject-Wise Focus Chart
-      const subLabels = courseSubjects.map(s => s.code);
-      const subFocus = courseSubjects.map(sub => {
-        const list = courseSessions.filter(s => s.subjectId === sub.id);
-        return list.length ? Math.round(list.reduce((a, b) => a + b.focusPct, 0) / list.length) : 0;
-      });
-      charts.subFocus = new Chart(document.getElementById('chart-sub-focus'), {
-        type: 'bar',
-        data: {
-          labels: subLabels.length ? subLabels : ['N/A'],
-          datasets: [{ label: 'Avg Focus %', data: subFocus.length ? subFocus : [0], backgroundColor: '#2563EB', borderRadius: 6 }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { y: { min: 0, max: 100 } }
-        }
-      });
+      if (completedMocks.length && document.getElementById('chart-mock-trend')) {
+        charts.mockTrend = new Chart(document.getElementById('chart-mock-trend'), {
+          type: 'line',
+          data: {
+            labels: completedMocks.map(m => m.name.slice(0, 18)),
+            datasets: [
+              { label: 'Score %', data: completedMocks.map(m => m.result.scorePct), borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3 },
+              { label: 'Accuracy %', data: completedMocks.map(m => m.result.accuracyPct), borderColor: '#10B981', backgroundColor: 'transparent', borderDash: [5, 5], tension: 0.3 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 0, max: 100 } }
+          }
+        });
+      }
     }
 
-    window.addDistractingSite = () => {
-      const inp = document.getElementById('new-dist-site');
-      const val = inp.value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
-      if (!val) return;
-      if (!appState.settings.distractingSites.includes(val)) {
-        appState.settings.distractingSites.push(val);
-        saveState();
-        renderCurrentTab();
+    window.openMockResultModal = (mockId) => {
+      const m = appState.mockTests.find(x => x.id === mockId);
+      if (!m) return;
+      const r = m.result || { totalQn: 100, attemptedQn: 85, fullMarks: 100, marksObtained: 72, accuracyPct: 88 };
+
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Post-Exam Mock Test Marks Entry</h3>
+            <p class="text-xs text-slate-500">${m.name} (${m.scheduledDate})</p>
+          </div>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveMockTestResult(event, '${m.id}')" class="space-y-3.5 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Total Number of Questions *</label>
+              <input type="number" id="mr-total-qn" min="1" max="500" required value="${r.totalQn}" oninput="recalcMockPreview()" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Number of Attempted Qn *</label>
+              <input type="number" id="mr-att-qn" min="0" max="500" required value="${r.attemptedQn}" oninput="recalcMockPreview()" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Full Marks *</label>
+              <input type="number" id="mr-full-marks" step="0.5" min="1" required value="${r.fullMarks}" oninput="recalcMockPreview()" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Marks Obtained *</label>
+              <input type="number" id="mr-marks" step="0.01" required value="${r.marksObtained}" oninput="recalcMockPreview()" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Accuracy (%) *</label>
+              <input type="number" id="mr-acc" step="0.1" min="0" max="100" required value="${r.accuracyPct}" oninput="recalcMockPreview()" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-bold" />
+            </div>
+          </div>
+
+          <!-- Real-Time Auto-Calculated Breakdown -->
+          <div class="p-3.5 rounded-xl bg-navy-900 text-white space-y-2">
+            <p class="text-[10px] uppercase tracking-wider text-blue-300 font-bold">Automatic System Calculations</p>
+            <div class="grid grid-cols-4 gap-2 text-center" id="mr-live-preview">
+              <!-- Populated by recalcMockPreview() -->
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">Save Exam Report</button>
+          </div>
+        </form>
+      `);
+      recalcMockPreview();
+    };
+
+    window.recalcMockPreview = () => {
+      const totalQn = Math.max(1, Number(document.getElementById('mr-total-qn')?.value) || 0);
+      const attemptedQn = Math.min(totalQn, Math.max(0, Number(document.getElementById('mr-att-qn')?.value) || 0));
+      const fullMarks = Math.max(1, Number(document.getElementById('mr-full-marks')?.value) || 1);
+      const marksObtained = Number(document.getElementById('mr-marks')?.value) || 0;
+      const accuracyPct = Math.min(100, Math.max(0, Number(document.getElementById('mr-acc')?.value) || 0));
+
+      const skippedQn = Math.max(0, totalQn - attemptedQn);
+      const correctQn = Math.round((accuracyPct / 100) * attemptedQn);
+      const incorrectQn = Math.max(0, attemptedQn - correctQn);
+      const scorePct = Math.round((marksObtained / fullMarks) * 1000) / 10;
+
+      const box = document.getElementById('mr-live-preview');
+      if (box) {
+        box.innerHTML = `
+          <div class="p-2 rounded-lg bg-slate-800">
+            <span class="block text-[10px] text-slate-400">Skipped Qn</span>
+            <span class="text-sm font-extrabold text-amber-400">${skippedQn}</span>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-800">
+            <span class="block text-[10px] text-slate-400">Incorrect Qn</span>
+            <span class="text-sm font-extrabold text-red-400">${incorrectQn}</span>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-800">
+            <span class="block text-[10px] text-slate-400">Correct Qn</span>
+            <span class="text-sm font-extrabold text-emerald-400">${correctQn}</span>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-800">
+            <span class="block text-[10px] text-slate-400">Score %</span>
+            <span class="text-sm font-extrabold text-blue-400">${scorePct}%</span>
+          </div>
+        `;
       }
     };
-    window.removeDistractingSite = (site) => {
-      appState.settings.distractingSites = appState.settings.distractingSites.filter(s => s !== site);
+
+    window.saveMockTestResult = (e, mockId) => {
+      e.preventDefault();
+      const m = appState.mockTests.find(x => x.id === mockId);
+      if (!m) return;
+
+      const totalQn = Math.max(1, Number(document.getElementById('mr-total-qn').value) || 0);
+      const attemptedQn = Number(document.getElementById('mr-att-qn').value) || 0;
+      if (attemptedQn > totalQn) {
+        return showToast("Attempted questions cannot exceed Total questions.", "error");
+      }
+      const fullMarks = Math.max(1, Number(document.getElementById('mr-full-marks').value) || 1);
+      const marksObtained = Number(document.getElementById('mr-marks').value) || 0;
+      const accuracyPct = Math.min(100, Math.max(0, Number(document.getElementById('mr-acc').value) || 0));
+
+      const skippedQn = Math.max(0, totalQn - attemptedQn);
+      const correctQn = Math.round((accuracyPct / 100) * attemptedQn);
+      const incorrectQn = Math.max(0, attemptedQn - correctQn);
+      const scorePct = Math.round((marksObtained / fullMarks) * 1000) / 10;
+
+      m.status = 'Completed';
+      m.result = {
+        totalQn,
+        attemptedQn,
+        skippedQn,
+        correctQn,
+        incorrectQn,
+        fullMarks,
+        marksObtained,
+        scorePct,
+        accuracyPct,
+        submittedAt: TODAY
+      };
+
+      saveGlobalAdminDataToFirebase();
       saveState();
+      closeCustomModal();
+      showToast(`Saved marks for "${m.name}": ${skippedQn} skipped, ${incorrectQn} incorrect calculated.`, "success");
       renderCurrentTab();
     };
 
     // =========================================================================
-    // 9. MODULE 4: AI ADAPTIVE STUDY PLANNER (COURSE-AWARE GEMINI + FALLBACK)
+    // 9. MODULE 4: AI ADAPTIVE STUDY PLANNER (NO AI MOCK TEST CREATION)
     // =========================================================================
     function generateDeterministicSchedule(horizon, dailyHours) {
       const courseSubjects = getActiveSubjects();
       if (!courseSubjects.length) {
-        return [{ day: "Day 1", time: "09:00 - 11:00", subject: getActiveCourse().name, topic: "Core Curriculum Review", type: "Deep Study" }];
+        return [{ day: "Day 1", time: "09:00 - 11:00", subject: getActiveCourse().name, topic: "Core Curriculum Review (Add subjects in Admin)", type: "Deep Study" }];
       }
-      const sortedSubs = [...courseSubjects].sort((a, b) => a.syllabusPct - b.syllabusPct);
+      const sortedSubs = [...courseSubjects].sort((a, b) => computeSubjectAutoProgress(a).pct - computeSubjectAutoProgress(b).pct);
       const missed = getCourseTasks().filter(t => !t.completed && t.scheduledDate < TODAY);
       const blocks = [];
       const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 5 : 7;
@@ -2118,11 +2282,13 @@
       for (let d = 1; d <= numDays; d++) {
         const sub1 = sortedSubs[(d - 1) % sortedSubs.length];
         const sub2 = sortedSubs[d % sortedSubs.length];
+        const p1 = computeSubjectAutoProgress(sub1);
+        const nextTopic1 = (sub1.topics || []).find(t => !t.completed)?.name || `Core Syllabus (${p1.pct}% auto-done)`;
         blocks.push({
           day: `Day ${d}`,
           time: "09:00 - 11:00",
           subject: sub1.name,
-          topic: d === 1 && missed.length ? `Catch-up: ${missed[0].title}` : `Core Syllabus (${sub1.syllabusPct}% done · ${sub1.difficulty} Priority)`,
+          topic: d === 1 && missed.length ? `Catch-up: ${missed[0].title}` : nextTopic1,
           type: "Deep Study"
         });
         if (dailyHours >= 4) {
@@ -2130,8 +2296,8 @@
             day: `Day ${d}`,
             time: "14:00 - 15:30",
             subject: sub2.name,
-            topic: d % 2 === 0 ? `Timed Mock Test (${sub2.examTitle || 'Exam Prep'})` : "Active Recall & Problem Sets",
-            type: d % 2 === 0 ? "Mock Test" : "Revision"
+            topic: "Active Recall, PYQs & Formula Revision",
+            type: "Revision"
           });
         }
       }
@@ -2155,9 +2321,9 @@
         const apiKey = "";
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
         const prompt = `Create a ${horizon} academic study schedule for course "${course.name}" (${course.code}) with ${dailyHours} hours/day available and ${course.focusTargetPct || 90}% focus target.
-Subjects: ${JSON.stringify(courseSubjects.map(s => ({ name: s.name, syllabusPct: s.syllabusPct, difficulty: s.difficulty, targetWeeklyHours: s.targetWeeklyHours, examTitle: s.examTitle, examDate: s.examDate })))}.
+Subjects with auto-calculated syllabus progress: ${JSON.stringify(courseSubjects.map(s => ({ name: s.name, autoSyllabusPct: computeSubjectAutoProgress(s).pct, difficulty: s.difficulty, targetWeeklyHours: s.targetWeeklyHours, examTitle: s.examTitle, examDate: s.examDate })))}.
 Missed tasks: ${JSON.stringify(getCourseTasks().filter(t => !t.completed && t.scheduledDate < TODAY).map(t => t.title))}.
-Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect upcoming exams, avoid burnout, and include revision & mock tests.`;
+Important: Do NOT invent mock test names (only Admin schedules mock tests). Focus on Deep Study, Practice, and Revision blocks.`;
 
         const payload = {
           contents: [{ parts: [{ text: prompt }] }],
@@ -2323,110 +2489,13 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
         }
       });
       if (changed) {
-        saveState();
-        updateAdminBadge();
-        if (currentTab === 'admin' || currentTab === 'planner') renderCurrentTab();
-      }
-    }, 1000);
-
-    window.adminSelectManagedCourse = (courseId) => {
-      adminManagedCourseId = courseId;
-      renderAdmin();
-      lucide.createIcons();
-    };
-
-    window.openCreateCourseModal = () => {
-      openCustomModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-slate-900">Create New Course & Parameters</h3>
-          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <form onsubmit="saveNewCourse(event)" class="space-y-3.5 text-xs">
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
-              <label class="block font-semibold text-slate-700 mb-1">Course Name *</label>
-              <input type="text" id="nc-name" required placeholder="e.g., GATE Computer Science 2027" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Course Code *</label>
-              <input type="text" id="nc-code" required placeholder="GATE-CS" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Daily Study Goal (hrs)</label>
-              <input type="number" id="nc-hours" step="0.5" min="1" max="16" value="6" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Focus Target (%)</label>
-              <input type="number" id="nc-focus" min="50" max="100" value="90" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">Admin SLA (sec)</label>
-              <input type="number" id="nc-sla" min="10" max="86400" value="45" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3">
-            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Create Course</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.saveNewCourse = (e) => {
-      e.preventDefault();
-      const newCourse = {
-        id: 'course_' + uid(),
-        name: document.getElementById('nc-name').value.trim(),
-        code: document.getElementById('nc-code').value.trim().toUpperCase(),
-        dailyGoalHours: Number(document.getElementById('nc-hours').value) || 5,
-        focusTargetPct: Number(document.getElementById('nc-focus').value) || 90,
-        adminTimeoutSeconds: Number(document.getElementById('nc-sla').value) || 45,
-        subjects: []
-      };
-      appState.courses.push(newCourse);
-      adminManagedCourseId = newCourse.id;
-      saveGlobalCoursesToFirebase();
+    window.loadSampleCurriculumForAdmin = () => {
+      const samples = createSampleCoursesWithData();
+      appState.courses = samples;
+      saveGlobalAdminDataToFirebase();
       saveState();
       syncHeaderCourseDropdown();
-      closeCustomModal();
-      showToast(`Course "${newCourse.name}" created & synced!`, "success");
-      renderCurrentTab();
-    };
-
-    window.updateCourseParameters = (e, courseId) => {
-      e.preventDefault();
-      const c = appState.courses.find(x => x.id === courseId);
-      if (!c) return;
-      c.name = document.getElementById('cp-name').value.trim();
-      c.code = document.getElementById('cp-code').value.trim().toUpperCase();
-      c.dailyGoalHours = Number(document.getElementById('cp-hours').value) || 5;
-      c.focusTargetPct = Number(document.getElementById('cp-focus').value) || 90;
-      c.adminTimeoutSeconds = Number(document.getElementById('cp-sla').value) || 45;
-      if (getActiveCourse().id === c.id) {
-        appState.settings.adminTimeoutSeconds = c.adminTimeoutSeconds;
-      }
-      saveGlobalCoursesToFirebase();
-      saveState();
-      syncHeaderCourseDropdown();
-      showToast(`Updated parameters for ${c.name}.`, "success");
-      renderCurrentTab();
-    };
-
-    window.deleteManagedCourse = (courseId) => {
-      if (appState.courses.length <= 1) {
-        return showToast("At least one course must remain active.", "warning");
-      }
-      appState.courses = appState.courses.filter(c => c.id !== courseId);
-      if (appState.profile.selectedCourseId === courseId) {
-        appState.profile.selectedCourseId = appState.courses[0].id;
-      }
-      adminManagedCourseId = appState.courses[0].id;
-      saveGlobalCoursesToFirebase();
-      saveState();
-      syncHeaderCourseDropdown();
-      showToast("Course removed.", "info");
+      showToast("Sample subjects & syllabus topics loaded!", "success");
       renderCurrentTab();
     };
 
@@ -2434,9 +2503,14 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
       const s = subjectId ? (c.subjects || []).find(x => x.id === subjectId) : null;
+      const topicsStr = s && Array.isArray(s.topics) ? s.topics.map(tp => tp.name).join(', ') : '';
+
       openCustomModal(`
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-base font-bold text-slate-900">${s ? 'Edit Subject' : 'Add Subject'} — ${c.code}</h3>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">${s ? 'Edit Subject' : 'Add Subject'} — ${c.code}</h3>
+            <p class="text-[11px] text-slate-500">Syllabus progress % is calculated automatically from topics, tasks & study hours.</p>
+          </div>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form onsubmit="saveAdminCourseSubject(event, '${c.id}', '${s ? s.id : ''}')" class="space-y-3.5 text-xs">
@@ -2450,10 +2524,14 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
               <input type="text" id="as-code" required value="${s ? s.code : ''}" placeholder="EE-401" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
             </div>
           </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Syllabus Topics (Comma-separated for Dropdowns & Auto-Progress)</label>
+            <textarea id="as-topics" rows="2" placeholder="e.g., Unit 1: Basics, Unit 2: Z-Transform, Unit 3: DFT & FFT" class="w-full px-3 py-2 border border-slate-200 rounded-xl">${topicsStr}</textarea>
+          </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Syllabus Done (%)</label>
-              <input type="number" id="as-syl" min="0" max="100" value="${s ? s.syllabusPct : 0}" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              <label class="block font-semibold text-slate-700 mb-1">Total Target Hours</label>
+              <input type="number" id="as-tot-hrs" min="1" max="500" value="${s ? (s.targetTotalHours || 24) : 24}" required class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Difficulty / Weight</label>
@@ -2490,31 +2568,43 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       if (!c) return;
       c.subjects = c.subjects || [];
       const colors = ['#2563EB', '#7C3AED', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899'];
+
+      const existingSub = existingSubId ? c.subjects.find(x => x.id === existingSubId) : null;
+      const oldTopics = existingSub?.topics || [];
+      const rawTopics = document.getElementById('as-topics').value
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      const mergedTopics = rawTopics.map(name => {
+        const prev = oldTopics.find(ot => ot.name.toLowerCase() === name.toLowerCase());
+        return prev ? prev : { id: 'top_' + uid(), name, completed: false };
+      });
+
       const payload = {
         id: existingSubId || 'sub_' + uid(),
         name: document.getElementById('as-name').value.trim(),
         code: document.getElementById('as-code').value.trim().toUpperCase(),
-        syllabusPct: Number(document.getElementById('as-syl').value) || 0,
+        topics: mergedTopics,
+        targetTotalHours: Number(document.getElementById('as-tot-hrs').value) || 24,
         difficulty: document.getElementById('as-diff').value,
         targetWeeklyHours: Number(document.getElementById('as-wk').value) || 8,
         examTitle: document.getElementById('as-extitle').value.trim(),
         examDate: document.getElementById('as-exdate').value,
         color: colors[c.subjects.length % colors.length],
-        notes: '',
-        driveLinks: []
+        notes: existingSub?.notes || '',
+        driveLinks: existingSub?.driveLinks || []
       };
       if (existingSubId) {
         const idx = c.subjects.findIndex(x => x.id === existingSubId);
         if (idx !== -1) {
           payload.color = c.subjects[idx].color;
-          payload.notes = c.subjects[idx].notes || '';
-          payload.driveLinks = c.subjects[idx].driveLinks || [];
           c.subjects[idx] = payload;
         }
       } else {
         c.subjects.push(payload);
       }
-      saveGlobalCoursesToFirebase();
+      saveGlobalAdminDataToFirebase();
       saveState();
       closeCustomModal();
       showToast(`Subject "${payload.name}" saved under ${c.code}.`, "success");
@@ -2525,27 +2615,97 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
       c.subjects = (c.subjects || []).filter(s => s.id !== subjectId);
-      saveGlobalCoursesToFirebase();
+      saveGlobalAdminDataToFirebase();
       saveState();
       showToast("Subject removed from course.", "info");
+      renderCurrentTab();
+    };
+
+    // Admin-Only Mock Test Creation & Deletion
+    window.openAdminMockTestModal = (courseId) => {
+      const c = appState.courses.find(x => x.id === courseId) || getActiveCourse();
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Schedule Mock Test (Admin Only)</h3>
+            <p class="text-[11px] text-slate-500">Course: ${c.name} (${c.code}) · Test will be conducted on external portal.</p>
+          </div>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveAdminMockTest(event, '${c.id}')" class="space-y-3.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mock Test Name *</label>
+            <input type="text" id="amt-name" required placeholder="e.g., All-India CBT-1 Live Mock Test #04" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Subject / Full Syllabus</label>
+              <select id="amt-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option value="FULL">Full Syllabus Mock</option>
+                ${(c.subjects || []).map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Scheduled Exam Date *</label>
+              <input type="date" id="amt-date" required value="${TODAY}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">External Test Portal URL (Optional)</label>
+            <input type="url" id="amt-url" placeholder="https://..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Publish Mock Test</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveAdminMockTest = (e, courseId) => {
+      e.preventDefault();
+      const newMock = {
+        id: 'mt_' + uid(),
+        courseId,
+        name: document.getElementById('amt-name').value.trim(),
+        subjectId: document.getElementById('amt-subject').value,
+        scheduledDate: document.getElementById('amt-date').value,
+        portalUrl: document.getElementById('amt-url').value.trim(),
+        createdBy: 'Admin',
+        status: 'Scheduled',
+        result: null
+      };
+      appState.mockTests.unshift(newMock);
+      saveGlobalAdminDataToFirebase();
+      saveState();
+      closeCustomModal();
+      showToast(`Mock Test "${newMock.name}" scheduled by Admin.`, "success");
+      renderCurrentTab();
+    };
+
+    window.deleteAdminMockTest = (mockId) => {
+      appState.mockTests = appState.mockTests.filter(m => m.id !== mockId);
+      saveGlobalAdminDataToFirebase();
+      saveState();
+      showToast("Mock test deleted.", "info");
       renderCurrentTab();
     };
 
     window.openBulkUploadModal = (courseId) => {
       const c = appState.courses.find(x => x.id === courseId);
       if (!c) return;
-      const sampleCSV = `Name,Code,SyllabusPct,Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nMicroprocessors & Interfacing,EE-315,40,High,9,Mid-Sem Microprocessors,${addDays(TODAY, 16)}\nRenewable Energy Systems,EE-320,75,Low,5,Finals Renewable Energy,${addDays(TODAY, 30)}`;
+      const sampleCSV = `Name,Code,Topics(semicolon-separated),Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nMicroprocessors & Interfacing,EE-315,8085 Architecture;8086 Pin Diagram;Interrupts,High,9,Mid-Sem Microprocessors,${addDays(TODAY, 16)}\nRenewable Energy Systems,EE-320,Solar PV Cells;Wind Turbines,Low,5,Finals Renewable Energy,${addDays(TODAY, 30)}`;
       openCustomModal(`
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-bold text-slate-900">Bulk Upload Subjects — ${c.name}</h3>
           <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <p class="text-xs text-slate-500 mb-3">Upload a <strong>.csv</strong> or <strong>.json</strong> file, or paste rows below to import course subjects and exam parameters.</p>
+        <p class="text-xs text-slate-500 mb-3">Upload a <strong>.csv</strong> or <strong>.json</strong> file, or paste rows below. Syllabus % is auto-calculated from topics & hours.</p>
         <div class="flex items-center justify-between gap-2 mb-2">
           <input type="file" accept=".csv,.json,.txt" onchange="handleBulkFileSelect(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
           <button type="button" onclick="fillSampleBulkTemplate()" class="text-xs font-semibold text-blue-600 hover:underline shrink-0">Load Sample CSV</button>
         </div>
-        <textarea id="bulk-upload-text" rows="6" placeholder="Paste CSV (Name,Code,SyllabusPct,Difficulty,TargetWeeklyHours,ExamTitle,ExamDate) or JSON array..." class="w-full px-3 py-2 font-mono text-[11px] border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">${sampleCSV}</textarea>
+        <textarea id="bulk-upload-text" rows="6" class="w-full px-3 py-2 font-mono text-[11px] border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">${sampleCSV}</textarea>
         <div class="flex justify-end gap-2 pt-3">
           <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Cancel</button>
           <button type="button" onclick="processBulkSubjectUpload('${c.id}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Import Subjects</button>
@@ -2556,7 +2716,7 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
     window.fillSampleBulkTemplate = () => {
       const ta = document.getElementById('bulk-upload-text');
       if (ta) {
-        ta.value = `Name,Code,SyllabusPct,Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nSignals & Systems,EE-205,55,High,10,Signals Mid-Term,${addDays(TODAY, 12)}\nElectromagnetic Fields,EE-209,35,High,11,EMF End-Sem,${addDays(TODAY, 25)}`;
+        ta.value = `Name,Code,Topics(semicolon-separated),Difficulty,TargetWeeklyHours,ExamTitle,ExamDate\nSignals & Systems,EE-205,LTI Systems;Fourier Series;Laplace Transform,High,10,Signals Mid-Term,${addDays(TODAY, 12)}\nElectromagnetic Fields,EE-209,Electrostatics;Maxwell Equations,High,11,EMF End-Sem,${addDays(TODAY, 25)}`;
       }
     };
 
@@ -2582,30 +2742,36 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       try {
         if (raw.startsWith('[')) {
           const arr = JSON.parse(raw);
-          imported = arr.map((item, idx) => ({
-            id: 'sub_' + uid() + '_' + idx,
-            name: String(item.name || item.Name || 'Untitled Subject').trim(),
-            code: String(item.code || item.Code || `SUB-${idx + 1}`).trim().toUpperCase(),
-            syllabusPct: Math.min(100, Math.max(0, Number(item.syllabusPct ?? item.SyllabusPct ?? 0))),
-            difficulty: ['High', 'Medium', 'Low'].includes(item.difficulty || item.Difficulty) ? (item.difficulty || item.Difficulty) : 'Medium',
-            targetWeeklyHours: Number(item.targetWeeklyHours || item.TargetWeeklyHours || 8),
-            examTitle: String(item.examTitle || item.ExamTitle || '').trim(),
-            examDate: String(item.examDate || item.ExamDate || addDays(TODAY, 21)).trim(),
-            color: colors[(c.subjects.length + idx) % colors.length],
-            notes: '',
-            driveLinks: []
-          }));
+          imported = arr.map((item, idx) => {
+            const rawTops = Array.isArray(item.topics) ? item.topics : String(item.topics || '').split(';').map(t => t.trim()).filter(Boolean);
+            return {
+              id: 'sub_' + uid() + '_' + idx,
+              name: String(item.name || item.Name || 'Untitled Subject').trim(),
+              code: String(item.code || item.Code || `SUB-${idx + 1}`).trim().toUpperCase(),
+              topics: rawTops.map(t => typeof t === 'string' ? { id: 'top_' + uid(), name: t, completed: false } : t),
+              targetTotalHours: Number(item.targetTotalHours || 24),
+              difficulty: ['High', 'Medium', 'Low'].includes(item.difficulty || item.Difficulty) ? (item.difficulty || item.Difficulty) : 'Medium',
+              targetWeeklyHours: Number(item.targetWeeklyHours || item.TargetWeeklyHours || 8),
+              examTitle: String(item.examTitle || item.ExamTitle || '').trim(),
+              examDate: String(item.examDate || item.ExamDate || addDays(TODAY, 21)).trim(),
+              color: colors[(c.subjects.length + idx) % colors.length],
+              notes: '',
+              driveLinks: []
+            };
+          });
         } else {
           const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           const startIdx = lines[0].toLowerCase().startsWith('name,') ? 1 : 0;
           for (let i = startIdx; i < lines.length; i++) {
             const parts = lines[i].split(',').map(p => p.trim());
             if (!parts[0]) continue;
+            const rawTops = (parts[2] || '').split(';').map(t => t.trim()).filter(Boolean);
             imported.push({
               id: 'sub_' + uid() + '_' + i,
               name: parts[0],
               code: (parts[1] || `SUB-${i}`).toUpperCase(),
-              syllabusPct: Math.min(100, Math.max(0, Number(parts[2]) || 0)),
+              topics: rawTops.map(t => ({ id: 'top_' + uid(), name: t, completed: false })),
+              targetTotalHours: 24,
               difficulty: ['High', 'Medium', 'Low'].includes(parts[3]) ? parts[3] : 'Medium',
               targetWeeklyHours: Number(parts[4]) || 8,
               examTitle: parts[5] || '',
@@ -2625,7 +2791,7 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       }
 
       c.subjects = [...(c.subjects || []), ...imported];
-      saveGlobalCoursesToFirebase();
+      saveGlobalAdminDataToFirebase();
       saveState();
       closeCustomModal();
       showToast(`Imported ${imported.length} subject(s) into ${c.name}!`, "success");
@@ -2685,6 +2851,7 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
     function renderAdmin() {
       const managedCourse = appState.courses.find(c => c.id === adminManagedCourseId) || getActiveCourse();
       adminManagedCourseId = managedCourse.id;
+      const managedMocks = (appState.mockTests || []).filter(m => m.courseId === managedCourse.id);
 
       const courseTasks = getCourseTasks();
       const courseSessions = getCourseSessions();
@@ -2705,9 +2872,12 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
                 <i data-lucide="folder-kanban" class="w-4 h-4 text-blue-600"></i>
                 Admin Course-Wise Subject & Parameter Upload
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">Configure courses, daily study goals, focus benchmarks, SLA timeouts, and upload course subjects (individual or bulk CSV/JSON).</p>
+              <p class="text-xs text-slate-500 mt-0.5">Add subjects & syllabus topics (auto-progress), configure course goals, and schedule mock tests.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="loadSampleCurriculumForAdmin()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl">
+                Load Sample Data
+              </button>
               <select onchange="adminSelectManagedCourse(this.value)" class="px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-slate-50 text-navy-900">
                 ${appState.courses.map(c => `<option value="${c.id}" ${c.id === managedCourse.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
               </select>
@@ -2768,8 +2938,8 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
                 <tr>
                   <th class="px-4 py-2.5">Code</th>
-                  <th class="px-4 py-2.5">Subject Name</th>
-                  <th class="px-4 py-2.5">Syllabus %</th>
+                  <th class="px-4 py-2.5">Subject Name & Topics</th>
+                  <th class="px-4 py-2.5">Auto Syllabus %</th>
                   <th class="px-4 py-2.5">Difficulty</th>
                   <th class="px-4 py-2.5">Weekly Target</th>
                   <th class="px-4 py-2.5">Upcoming Exam</th>
@@ -2777,30 +2947,84 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${(managedCourse.subjects || []).length ? managedCourse.subjects.map(s => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-4 py-3 font-mono font-bold text-slate-700">${s.code}</td>
-                    <td class="px-4 py-3 font-bold text-slate-900">${s.name}</td>
-                    <td class="px-4 py-3 font-semibold text-blue-600">${s.syllabusPct}%</td>
-                    <td class="px-4 py-3">
-                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.difficulty === 'High' ? 'bg-red-50 text-red-700' : s.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${s.difficulty}</span>
-                    </td>
-                    <td class="px-4 py-3 text-slate-600">${s.targetWeeklyHours || 8} hrs/wk</td>
-                    <td class="px-4 py-3 text-slate-600">${s.examTitle ? `${s.examTitle} (${s.examDate})` : (s.examDate || 'TBD')}</td>
-                    <td class="px-4 py-3 text-right space-x-1">
-                      <button onclick="openAdminSubjectModal('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                      <button onclick="deleteAdminCourseSubject('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-red-600 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                    </td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No subjects uploaded for this course yet. Add or bulk-upload subjects above.</td></tr>
+                ${(managedCourse.subjects || []).length ? managedCourse.subjects.map(s => {
+                  const auto = computeSubjectAutoProgress(s);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 font-mono font-bold text-slate-700">${s.code}</td>
+                      <td class="px-4 py-3">
+                        <p class="font-bold text-slate-900">${s.name}</p>
+                        <p class="text-[11px] text-slate-500">${(s.topics || []).length} topics configured</p>
+                      </td>
+                      <td class="px-4 py-3 font-semibold text-blue-600">${auto.pct}% <span class="block text-[10px] font-normal text-slate-400">${auto.breakdown}</span></td>
+                      <td class="px-4 py-3">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.difficulty === 'High' ? 'bg-red-50 text-red-700' : s.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}">${s.difficulty}</span>
+                      </td>
+                      <td class="px-4 py-3 text-slate-600">${s.targetWeeklyHours || 8} hrs/wk</td>
+                      <td class="px-4 py-3 text-slate-600">${s.examTitle ? `${s.examTitle} (${s.examDate})` : (s.examDate || 'TBD')}</td>
+                      <td class="px-4 py-3 text-right space-x-1">
+                        <button onclick="openAdminSubjectModal('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="deleteAdminCourseSubject('${managedCourse.id}', '${s.id}')" class="p-1.5 text-slate-500 hover:text-red-600 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Subjects are currently blank for ${managedCourse.name}. Click <strong>+ Add Subject</strong> or <strong>Bulk Upload CSV</strong> above.</td></tr>
                 `}
               </tbody>
             </table>
           </div>
         </div>
 
-        <!-- SECTION 2: STUDENT MONITORING & ADMIN-FIRST AI FALLBACK -->
+        <!-- SECTION 2: ADMIN-ONLY MOCK TEST SCHEDULER -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-600"></i>
+                Admin Mock Test Entry (${managedCourse.code})
+              </h2>
+              <p class="text-xs text-slate-500">Only Admin can enter Mock Test names & dates. Students take the exam on the external portal and submit their marks afterwards.</p>
+            </div>
+            <button onclick="openAdminMockTestModal('${managedCourse.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Schedule Mock Test
+            </button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="px-4 py-2.5">Mock Test Name</th>
+                  <th class="px-4 py-2.5">Subject / Scope</th>
+                  <th class="px-4 py-2.5">Scheduled Date</th>
+                  <th class="px-4 py-2.5">Student Result</th>
+                  <th class="px-4 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${managedMocks.length ? managedMocks.map(m => `
+                  <tr>
+                    <td class="px-4 py-3 font-bold text-slate-900">${m.name}</td>
+                    <td class="px-4 py-3 text-slate-600">${getSubject(m.subjectId).name}</td>
+                    <td class="px-4 py-3 text-slate-600">${m.scheduledDate}</td>
+                    <td class="px-4 py-3">
+                      ${m.result
+                        ? `<span class="font-bold text-emerald-700">${m.result.marksObtained}/${m.result.fullMarks} (${m.result.accuracyPct}% Acc · ${m.result.skippedQn} Skip · ${m.result.incorrectQn} Wrong)</span>`
+                        : `<span class="text-slate-400">Awaiting student marks</span>`}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      <button onclick="deleteAdminMockTest('${m.id}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="5" class="px-4 py-5 text-center text-slate-400">No mock tests scheduled for ${managedCourse.name}.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SECTION 3: STUDENT MONITORING & ADMIN-FIRST AI FALLBACK -->
         <div class="bg-navy-900 text-white p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 class="text-sm font-bold flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> Admin-First AI Fallback Control (${getActiveCourse().code})</h2>
@@ -2835,7 +3059,7 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
         <!-- Review Queue -->
         <div class="space-y-4">
           <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue & Audit Log</h3>
-          ${appState.studyPlans.map(plan => {
+          ${appState.studyPlans.length ? appState.studyPlans.map(plan => {
             const elapsed = Math.floor((Date.now() - plan.submittedAt) / 1000);
             const remaining = Math.max(0, plan.timeoutSeconds - elapsed);
             return `
@@ -2864,13 +3088,13 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
                 </div>
               </div>
             `;
-          }).join('')}
+          }).join('') : '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-xs text-slate-400 text-center">No student plans currently in the review queue.</div>'}
         </div>
       `;
     }
 
     // =========================================================================
-    // 11. MODULE 6: COURSE SUBJECT NOTES, DRIVE LINKS & SETTINGS
+    // 11. MODULE 6: AUTOMATIC SYLLABUS PROGRESS, TOPIC CHECKLIST, NOTES & LINKS
     // =========================================================================
     function renderSubjects() {
       const course = getActiveCourse();
@@ -2879,53 +3103,73 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       main.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">${course.name} (${course.code}) — Subjects & Resources</h2>
-            <p class="text-xs text-slate-500">Update your syllabus completion slider, personal study notes, and Google Drive links.</p>
+            <h2 class="text-base font-bold text-slate-900">${course.name} (${course.code}) — Automatic Syllabus Tracker & Notes</h2>
+            <p class="text-xs text-slate-500">Syllabus % updates automatically as you tick off topics, complete study tasks, and log focus sessions.</p>
           </div>
           <button onclick="openAdminSubjectModal('${course.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl">+ Add Course Subject</button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          ${courseSubjects.length ? courseSubjects.map(sub => `
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div class="flex items-start justify-between">
-                <div class="flex items-center gap-3">
-                  <div class="w-3 h-10 rounded-full" style="background:${sub.color}"></div>
-                  <div>
-                    <h3 class="text-sm font-bold text-slate-900">${sub.name}</h3>
-                    <p class="text-xs text-slate-500">${sub.code} · Difficulty: ${sub.difficulty} · Weekly Target: ${sub.targetWeeklyHours || 8}h · Exam: ${sub.examDate || 'TBD'}</p>
+          ${courseSubjects.length ? courseSubjects.map(sub => {
+            const auto = computeSubjectAutoProgress(sub);
+            return `
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-start justify-between">
+                  <div class="flex items-center gap-3">
+                    <div class="w-3 h-10 rounded-full" style="background:${sub.color}"></div>
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">${sub.name}</h3>
+                      <p class="text-xs text-slate-500">${sub.code} · Difficulty: ${sub.difficulty} · Exam: ${sub.examDate || 'TBD'}</p>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-extrabold">${auto.pct}% Auto</span>
+                </div>
+
+                <!-- Automatic Progress Bar -->
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                    <span>Automatic Progress (${auto.breakdown})</span>
+                    <span class="font-bold text-blue-600">${auto.pct}%</span>
+                  </div>
+                  <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:${auto.pct}%; background-color:${sub.color}"></div>
+                  </div>
+                </div>
+
+                <!-- Topic Checklist (Tick to auto-update Syllabus %) -->
+                <div>
+                  <p class="text-xs font-semibold text-slate-700 mb-1.5">Syllabus Topics (Tick as completed)</p>
+                  <div class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                    ${(sub.topics || []).length ? sub.topics.map(tp => `
+                      <label class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs">
+                        <input type="checkbox" ${tp.completed ? 'checked' : ''} onchange="toggleSubjectTopicComplete('${sub.id}', '${tp.id}')" class="rounded text-blue-600" />
+                        <span class="${tp.completed ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${tp.name}</span>
+                      </label>
+                    `).join('') : '<p class="text-[11px] text-slate-400">No topics listed yet. Progress tracks automatically from tasks & study hours.</p>'}
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Study Notes</label>
+                  <textarea rows="2" onchange="updateSubjectNotes('${sub.id}', this.value)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">${sub.notes || ''}</textarea>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-700">Google Drive Links</span>
+                    <button onclick="openAddDriveLinkModal('${sub.id}')" class="text-xs text-blue-600 font-semibold hover:underline">+ Attach Link</button>
+                  </div>
+                  <div class="space-y-1.5">
+                    ${(sub.driveLinks || []).length ? sub.driveLinks.map(l => `
+                      <a href="${l.url}" target="_blank" rel="noopener" class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs text-blue-700 font-medium transition">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${l.title}
+                      </a>
+                    `).join('') : '<p class="text-xs text-slate-400">No Drive links attached.</p>'}
                   </div>
                 </div>
               </div>
-
-              <div>
-                <div class="flex justify-between text-xs mb-1">
-                  <span class="font-semibold text-slate-600">Syllabus Completion</span>
-                  <span class="font-bold text-blue-600">${sub.syllabusPct}%</span>
-                </div>
-                <input type="range" min="0" max="100" value="${sub.syllabusPct}" onchange="updateSubjectSyllabus('${sub.id}', this.value)" class="w-full accent-blue-600 cursor-pointer" />
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Study Notes</label>
-                <textarea rows="2" onchange="updateSubjectNotes('${sub.id}', this.value)" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">${sub.notes || ''}</textarea>
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-2">
-                  <span class="text-xs font-semibold text-slate-700">Google Drive Links</span>
-                  <button onclick="openAddDriveLinkModal('${sub.id}')" class="text-xs text-blue-600 font-semibold hover:underline">+ Attach Link</button>
-                </div>
-                <div class="space-y-1.5">
-                  ${(sub.driveLinks || []).length ? sub.driveLinks.map(l => `
-                    <a href="${l.url}" target="_blank" rel="noopener" class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 hover:bg-blue-50 text-xs text-blue-700 font-medium transition">
-                      <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${l.title}
-                    </a>
-                  `).join('') : '<p class="text-xs text-slate-400">No Drive links attached.</p>'}
-                </div>
-              </div>
-            </div>
-          `).join('') : '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">No subjects found for this course. Add subjects above or via the Admin Course Manager.</div>'}
+            `;
+          }).join('') : '<div class="md:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">Subjects are blank for this course. Add subjects in the Admin Course Manager.</div>'}
         </div>
 
         <!-- Warning Message Setting -->
@@ -2939,11 +3183,13 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
       `;
     }
 
-    window.updateSubjectSyllabus = (id, val) => {
-      const sub = getActiveSubjects().find(s => s.id === id);
-      if (sub) {
-        sub.syllabusPct = Number(val);
-        saveGlobalCoursesToFirebase();
+    window.toggleSubjectTopicComplete = (subId, topicId) => {
+      const sub = getActiveSubjects().find(s => s.id === subId);
+      if (!sub || !Array.isArray(sub.topics)) return;
+      const tp = sub.topics.find(t => t.id === topicId);
+      if (tp) {
+        tp.completed = !tp.completed;
+        saveGlobalAdminDataToFirebase();
         saveState();
         renderSubjects();
         lucide.createIcons();
@@ -3001,7 +3247,7 @@ Prioritize weak subjects (low syllabusPct) and high difficulty subjects, respect
     window.addEventListener('DOMContentLoaded', async () => {
       syncHeaderCourseDropdown();
       switchTab('dashboard');
-      await loadGlobalCoursesFromFirebase();
+      await loadGlobalAdminDataFromFirebase();
     });
   </script>
 </body>
