@@ -25,12 +25,12 @@
     table { border-collapse: collapse; width: 100%; }
     a { color: inherit; text-decoration: none; }
     ::selection { background-color: #DBEAFE; color: #1E3A8A; }
-
-    /* Strict Admin-Only Visibility Enforcement */
+    /* Strict Role Separation Enforcement (Admin vs Student) */
     .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
     body.is-admin .admin-only-flex { display: flex !important; }
     body.is-admin .admin-only-block { display: block !important; }
+    body.is-admin .student-only { display: none !important; }
 
     /* Custom Scrollbar & Animations */
     .sidebar-transition { transition: transform 0.25s ease, width 0.25s ease; }
@@ -513,37 +513,52 @@
 
       <!-- Navigation -->
       <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar" id="sidebar-nav">
-        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <!-- STUDENT-ONLY NAVIGATION (HIDDEN FOR ADMIN) -->
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>Dashboard Overview</span>
         </button>
-        <button onclick="switchTab('todo')" data-tab="todo" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <button onclick="switchTab('todo')" data-tab="todo" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="check-square" class="w-4 h-4"></i>
           <span>Smart To-Do & History</span>
         </button>
-        <button onclick="switchTab('focus')" data-tab="focus" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <button onclick="switchTab('focus')" data-tab="focus" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="timer" class="w-4 h-4"></i>
           <span>Focus Timer & Monitor</span>
           <span id="nav-active-session-dot" class="hidden ml-auto w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
         </button>
-        <button onclick="switchTab('mocktests')" data-tab="mocktests" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <button onclick="switchTab('mocktests')" data-tab="mocktests" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           <span>Mock Tests & Marks</span>
           <span id="nav-mock-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-blue-500 text-white rounded-full">0</span>
         </button>
-        <button onclick="switchTab('planner')" data-tab="planner" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <button onclick="switchTab('planner')" data-tab="planner" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="sparkles" class="w-4 h-4"></i>
           <span>AI Adaptive Planner</span>
         </button>
-        <!-- STRICTLY HIDDEN & LOCKED FOR NON-ADMIN USERS -->
-        <button onclick="switchTab('admin')" data-tab="admin" id="nav-admin-tab" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
-          <i data-lucide="shield-check" class="w-4 h-4"></i>
-          <span>Admin & Course Manager</span>
-          <span id="nav-admin-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full">0</span>
-        </button>
-        <button onclick="switchTab('subjects')" data-tab="subjects" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+        <button onclick="switchTab('subjects')" data-tab="subjects" class="student-only nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
           <i data-lucide="book-open" class="w-4 h-4"></i>
           <span>Syllabus, Notes & Settings</span>
+        </button>
+
+        <!-- STRICTLY ADMIN-ONLY NAVIGATION (HIDDEN FOR STUDENTS) -->
+        <button onclick="switchTab('admin-monitor')" data-tab="admin-monitor" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Student Monitoring & Ranks</span>
+        </button>
+        <button onclick="switchTab('admin-courses')" data-tab="admin-courses" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+          <span>Courses, Subjects & Mocks</span>
+        </button>
+        <button onclick="switchTab('admin-assign')" data-tab="admin-assign" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          <span>Assign Tasks & Plan Queue</span>
+          <span id="nav-admin-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('admin-discipline')" data-tab="admin-discipline" class="admin-only nav-item w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="gavel" class="w-4 h-4"></i>
+          <span>Disciplinary & Punishments</span>
+          <span id="nav-penalty-badge" class="hidden ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-red-500 text-white rounded-full">0</span>
         </button>
       </nav>
 
@@ -555,7 +570,7 @@
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local Only
           </span>
         </div>
-        <div class="flex items-center justify-between text-xs">
+        <div class="student-only flex items-center justify-between text-xs">
           <span class="text-slate-400 font-medium">Focus Extension</span>
           <span id="ext-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-700 text-slate-300">
             <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Standby
@@ -592,15 +607,15 @@
           </div>
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <!-- Multi-Course Filter Dropdown -->
-          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+          <!-- Student-Only Multi-Course Filter Dropdown -->
+          <div class="student-only flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
             <i data-lucide="book-marked" class="w-3.5 h-3.5 text-blue-600 shrink-0 hidden sm:block"></i>
             <select id="header-course-select" onchange="selectCourseFilter(this.value)" class="text-xs font-bold text-navy-900 bg-transparent cursor-pointer max-w-[135px] sm:max-w-[200px] truncate">
               <!-- Populated dynamically -->
             </select>
           </div>
-          <!-- Enroll in Multiple Courses Button -->
-          <button onclick="openEnrollCoursesModal()" title="Enroll in Multiple Courses" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl transition">
+          <!-- Student-Only Enroll in Multiple Courses Button -->
+          <button onclick="openEnrollCoursesModal()" title="Enroll in Multiple Courses" class="student-only inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl transition">
             <i data-lucide="layers" class="w-3.5 h-3.5"></i>
             <span class="hidden md:inline">My Courses</span>
             <span id="enrolled-count-pill" class="px-1.5 py-0.2 bg-indigo-600 text-white text-[10px] font-bold rounded-full">1</span>
@@ -609,18 +624,30 @@
             <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
             <span id="header-timer-text">00:00:00</span>
           </div>
-          <button onclick="openTaskModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+          <button onclick="openTaskModal()" class="student-only inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span class="hidden sm:inline">New Task</span>
           </button>
+          <!-- Admin-Only Quick Action Buttons -->
+          <button onclick="switchTab('admin-assign')" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Assign Task</span>
+          </button>
+          <button onclick="openIssuePunishmentModal()" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+            <i data-lucide="gavel" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Punish / Warn</span>
+          </button>
         </div>
       </header>
+
+      <!-- Student Active Disciplinary Warning / Punishment Banner -->
+      <div id="student-disciplinary-banner" class="hidden bg-red-600 text-white px-4 sm:px-6 py-3 border-b border-red-700 shadow-sm"></div>
 
       <!-- Local Preview Warning Banner (Shown only when not logged into Firebase Auth) -->
       <div id="guest-sync-banner" class="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
         <div class="flex items-center gap-2">
           <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
-          <span>You are in <strong>Local Preview Mode</strong>. Sign in to sync courses, Admin-approved tasks, and progress in real time with Firebase RTDB.</span>
+          <span>You are in <strong>Local Preview Mode</strong>. Sign in to sync with Firebase RTDB (Admin UID automatically unlocks the Admin Command Center).</span>
         </div>
         <button onclick="openAuthModal()" class="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px]">
           Sign In / Create Account
@@ -648,82 +675,14 @@
     } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
     // =========================================================================
-    // 1. STRICT ADMIN UID & FIREBASE CONFIGURATION
-    // =========================================================================
-    const ADMIN_UID = "DbzpzPn2EkUiV5NziGUZnj9WWEP2";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyD16NhAUgo3sgag01nZPZGHXjMvAZZ0rDE",
-      authDomain: "focus-dashboard-5965a.firebaseapp.com",
-      databaseURL: "https://focus-dashboard-5965a-default-rtdb.firebaseio.com",
-      projectId: "focus-dashboard-5965a",
-      storageBucket: "focus-dashboard-5965a.appspot.com",
-      messagingSenderId: "337204334808",
-      appId: "1:337204334808:web:9d0d36bed2fbae9b8147ad"
-    };
-
-    let app = null, db = null, auth = null;
-    try {
-      app = initializeApp(firebaseConfig);
-      db = getDatabase(app);
-      auth = getAuth(app);
-    } catch (e) {
-      console.warn("Firebase initialization warning:", e);
-    }
-
-    // =========================================================================
-    // 2. DATE, TIME & FORMATTING HELPERS
-    // =========================================================================
-    function getLocalDateStr(dateObj = new Date()) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    const TODAY = getLocalDateStr();
-
-    function addDays(baseStr, delta) {
-      const [y, m, d] = baseStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d + delta);
-      return getLocalDateStr(dt);
-    }
-
-    function daysBetween(startStr, endStr) {
-      const s = new Date(startStr + 'T00:00:00');
-      const e = new Date(endStr + 'T00:00:00');
-      return Math.round((e - s) / (1000 * 60 * 60 * 24));
-    }
-
-    function formatDuration(totalSec) {
-      const s = Math.max(0, Math.floor(totalSec));
-      const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
-      const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-      const secs = String(s % 60).padStart(2, '0');
-      return `${hrs}:${mins}:${secs}`;
-    }
-
-    function formatMinsToHrs(mins) {
-      return `${(mins / 60).toFixed(1)}h`;
-    }
-
-    function uid() {
-      return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    }
-
-    function toArray(val) {
-      if (!val) return [];
-      if (Array.isArray(val)) return val.filter(Boolean);
-      if (typeof val === 'object') return Object.values(val).filter(Boolean);
-      return [];
-    }
-
-    // =========================================================================
-    // 3. ROLE ACCESS GUARD & INITIAL STATE (BLANK SUBJECTS BY DEFAULT)
+    // 3. STRICT ROLE ACCESS GUARD (ADMIN HAS ZERO STUDY MODULES; STUDENTS ZERO ADMIN)
     // =========================================================================
     let isAdmin = false;
     let currentUser = null;
     let activeListeners = [];
+
+    const STUDENT_TABS = ['dashboard', 'todo', 'focus', 'mocktests', 'planner', 'subjects'];
+    const ADMIN_TABS = ['admin-monitor', 'admin-courses', 'admin-assign', 'admin-discipline'];
 
     function requireAdmin(actionDesc) {
       if (!isAdmin) {
@@ -739,19 +698,20 @@
 
       const roleBadge = document.getElementById("role-subtitle-badge");
       if (roleBadge) {
-        roleBadge.textContent = isAdmin ? "Administrator Console" : "Student Portal";
+        roleBadge.textContent = isAdmin ? "Admin Command Center" : "Student Portal";
         roleBadge.className = isAdmin
           ? "text-[10px] uppercase tracking-wider text-amber-400 font-bold"
           : "text-[10px] uppercase tracking-wider text-blue-400 font-semibold";
       }
 
-      const adminNavBtn = document.getElementById("nav-admin-tab");
-      if (adminNavBtn) {
-        adminNavBtn.style.display = isAdmin ? "flex" : "none";
-      }
-
-      if (!isAdmin && currentTab === "admin") {
-        switchTab("dashboard");
+      if (isAdmin) {
+        if (!ADMIN_TABS.includes(currentTab)) {
+          switchTab("admin-monitor");
+        }
+      } else {
+        if (!STUDENT_TABS.includes(currentTab)) {
+          switchTab("dashboard");
+        }
       }
     }
 
@@ -819,6 +779,8 @@
         sessions: [],
         mockTests: [],
         mockMarks: {},
+        penalties: {},
+        disciplinaryStatus: { status: "Active", reason: "", forcedDailyHours: 0, forcedMinFocus: 0, frozen: false },
         courseApprovedPlans: {},
         reviewQueue: [],
         allStudentsMap: {},
@@ -834,10 +796,82 @@
     let currentTab = 'dashboard';
     let authMode = 'signin';
     let charts = {};
+    let adminAssignTargetType = 'COURSE';
 
     // =========================================================================
-    // 4. MULTI-COURSE ENROLLMENT & FILTER HELPERS
+    // 4. MULTI-COURSE ENROLLMENT, DISCIPLINARY STATUS & FILTER HELPERS
     // =========================================================================
+    function getActivePenalties() {
+      return toArray(appState.penalties).filter(p => p.status === 'Active');
+    }
+
+    function getStudentEffectiveGoals() {
+      const scopedCourses = getScopedCourses();
+      const baseDaily = scopedCourses.reduce((acc, c) => acc + Number(c.dailyGoalHours || 5), 0);
+      const baseFocus = scopedCourses.length
+        ? Math.round(scopedCourses.reduce((acc, c) => acc + Number(c.focusTargetPct || 90), 0) / scopedCourses.length)
+        : 90;
+
+      const disc = appState.disciplinaryStatus || {};
+      const activePens = getActivePenalties();
+      let forcedDaily = Number(disc.forcedDailyHours || 0);
+      let forcedFocus = Number(disc.forcedMinFocus || 0);
+      let isFrozen = Boolean(disc.frozen);
+
+      activePens.forEach(p => {
+        if (p.forcedDailyHours) forcedDaily = Math.max(forcedDaily, Number(p.forcedDailyHours));
+        if (p.forcedMinFocus) forcedFocus = Math.max(forcedFocus, Number(p.forcedMinFocus));
+        if (p.type === 'Portal Freeze') isFrozen = true;
+      });
+
+      return {
+        dailyGoalTotal: Math.max(baseDaily, forcedDaily),
+        focusTarget: Math.max(baseFocus, forcedFocus),
+        isForcedDaily: forcedDaily > baseDaily,
+        isForcedFocus: forcedFocus > baseFocus,
+        isFrozen,
+        activePenalties: activePens
+      };
+    }
+
+    function renderStudentDisciplinaryBanner() {
+      const banner = document.getElementById('student-disciplinary-banner');
+      if (!banner) return;
+      if (isAdmin) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const activePens = getActivePenalties();
+      const disc = appState.disciplinaryStatus || {};
+      if (activePens.length === 0 && (!disc.status || disc.status === 'Active')) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      const latest = activePens[0] || { type: disc.status, reason: disc.reason };
+      const goals = getStudentEffectiveGoals();
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <i data-lucide="gavel" class="w-5 h-5 text-amber-300 shrink-0 mt-0.5"></i>
+            <div>
+              <p class="text-xs font-extrabold uppercase tracking-wider text-amber-200">
+                Official Admin Disciplinary Notice (${activePens.length} Active Action${activePens.length > 1 ? 's' : ''})
+              </p>
+              <p class="text-xs font-semibold mt-0.5">${latest.type}: ${latest.reason || disc.reason || 'Complete assigned penalty tasks & maintain focus quota.'}</p>
+              <p class="text-[11px] text-red-100 mt-0.5">
+                Active Quota: <strong>${goals.dailyGoalTotal}h/day</strong> · Minimum Focus: <strong>${goals.focusTarget}%</strong> ${goals.isFrozen ? '· <strong>ACCOUNT UNDER RESTRICTION</strong>' : ''}
+              </p>
+            </div>
+          </div>
+          <button onclick="switchTab('todo')" class="px-3 py-1.5 bg-white text-red-700 font-bold text-xs rounded-xl hover:bg-red-50 transition shrink-0">
+            View Penalty Tasks
+          </button>
+        </div>
+      `;
+    }
+
     function getEnrolledCourseIds() {
       const allIds = appState.courses.map(c => c.id);
       let enrolled = toArray(appState.profile.enrolledCourses).filter(id => allIds.includes(id));
@@ -1254,10 +1288,13 @@
           appState.tasks = toArray(data.tasks);
           appState.sessions = toArray(data.sessions);
           appState.mockMarks = data.mockMarks || {};
+          appState.penalties = data.penalties || {};
+          appState.disciplinaryStatus = data.disciplinaryStatus || { status: 'Active', reason: '', forcedDailyHours: 0, forcedMinFocus: 0, frozen: false };
           if (data.settings) {
             appState.settings = { ...appState.settings, ...data.settings };
           }
           syncHeaderCourseDropdown();
+          renderStudentDisciplinaryBanner();
           renderCurrentTab();
         }
       }));
@@ -1275,7 +1312,7 @@
       if (isAdmin) {
         activeListeners.push(onValue(ref(db, 'studyflow/users'), (snap) => {
           appState.allStudentsMap = snap.exists() ? snap.val() : {};
-          if (currentTab === 'admin') renderCurrentTab();
+          if (ADMIN_TABS.includes(currentTab)) renderCurrentTab();
         }));
       }
 
@@ -1302,7 +1339,7 @@
           btnEl.onclick = handleSignOut;
 
           await startRealtimeSync(user);
-          showToast(isAdmin ? "Authenticated as Administrator. Full DB write/delete unlocked." : `Signed in as ${displayName}. Real-time sync active.`, 'success');
+          showToast(isAdmin ? "Authenticated as Administrator. Student modules disabled; Command Center active." : `Signed in as ${displayName}. Real-time sync active.`, 'success');
         } else {
           clearRealtimeListeners();
           nameEl.textContent = "Guest Student";
@@ -1313,6 +1350,7 @@
           btnEl.onclick = openAuthModal;
           updateSyncBadge('local');
           syncHeaderCourseDropdown();
+          renderStudentDisciplinaryBanner();
           renderCurrentTab();
         }
         lucide.createIcons();
@@ -1401,18 +1439,24 @@
 
     const TAB_META = {
       dashboard: { title: 'Dashboard Overview', subtitle: 'Unified multi-course performance, automatic syllabus progress, and focus analytics' },
-      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Admin-approved tasks, multi-course filtering, historical dates, and completion log' },
+      todo: { title: 'Smart To-Do & Historical Tracking', subtitle: 'Admin-assigned tasks, penalty assignments, historical dates, and completion log' },
       focus: { title: 'Focus Timer & Distraction Monitor', subtitle: 'Dropdown topic selection, active session timer, and Chrome Extension monitor' },
       mocktests: { title: 'Mock Tests & Post-Exam Marks Entry', subtitle: 'Admin-scheduled external mock tests, score entry, and automatic question analytics' },
       planner: { title: 'AI Adaptive Study Planner', subtitle: 'Generate course study schedules for Admin review or AI fallback publishing' },
-      admin: { title: 'Admin Course, Plan & DB Manager', subtitle: 'Restricted Admin Console: Create courses, approve student plans, and manage database' },
-      subjects: { title: 'Automatic Syllabus, Notes & Settings', subtitle: 'Real-time automatic syllabus progress, topic checklists, and distraction settings' }
+      subjects: { title: 'Automatic Syllabus, Notes & Settings', subtitle: 'Real-time automatic syllabus progress, topic checklists, and distraction settings' },
+      'admin-monitor': { title: 'Student Monitoring & Leaderboard', subtitle: 'Live telemetry across all enrolled students: study hours, focus %, distractions, and penalties' },
+      'admin-courses': { title: 'Courses, Subjects & Mock Tests', subtitle: 'Create courses, configure goals, upload subjects, and schedule external mock tests' },
+      'admin-assign': { title: 'Assign Tasks & Review Queue', subtitle: 'Assign course-wide or individual student tasks and approve/reject student study plans' },
+      'admin-discipline': { title: 'Disciplinary & Student Punishment Center', subtitle: 'Issue official warnings, mandatory penalty tasks, strict focus quotas, or account freezes' }
     };
 
     window.switchTab = (tab) => {
-      if (tab === 'admin' && !isAdmin) {
-        showToast("Access Denied: Admin & Course Manager is restricted to Administrator.", "error");
+      if (ADMIN_TABS.includes(tab) && !isAdmin) {
+        showToast("Access Denied: Admin Command Center is restricted to Administrator.", "error");
         return;
+      }
+      if (STUDENT_TABS.includes(tab) && isAdmin) {
+        tab = 'admin-monitor';
       }
       currentTab = tab;
       document.getElementById('header-title').textContent = TAB_META[tab].title;
@@ -1420,7 +1464,8 @@
 
       document.querySelectorAll('.nav-item').forEach(btn => {
         const isActive = btn.dataset.tab === tab;
-        btn.className = `${btn.dataset.tab === 'admin' ? 'admin-only ' : ''}nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+        const roleCls = ADMIN_TABS.includes(btn.dataset.tab) ? 'admin-only ' : 'student-only ';
+        btn.className = `${roleCls}nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
           isActive ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         }`;
       });
@@ -1436,14 +1481,21 @@
       charts = {};
 
       updateAdminBadge();
+      renderStudentDisciplinaryBanner();
 
-      if (currentTab === 'dashboard') renderDashboard();
-      else if (currentTab === 'todo') renderTodo();
-      else if (currentTab === 'focus') renderFocus();
-      else if (currentTab === 'mocktests') renderMockTests();
-      else if (currentTab === 'planner') renderPlanner();
-      else if (currentTab === 'admin' && isAdmin) renderAdmin();
-      else if (currentTab === 'subjects') renderSubjects();
+      if (isAdmin) {
+        if (currentTab === 'admin-courses') renderAdminCourses();
+        else if (currentTab === 'admin-assign') renderAdminAssign();
+        else if (currentTab === 'admin-discipline') renderAdminDiscipline();
+        else renderAdminMonitor();
+      } else {
+        if (currentTab === 'dashboard') renderDashboard();
+        else if (currentTab === 'todo') renderTodo();
+        else if (currentTab === 'focus') renderFocus();
+        else if (currentTab === 'mocktests') renderMockTests();
+        else if (currentTab === 'planner') renderPlanner();
+        else if (currentTab === 'subjects') renderSubjects();
+      }
 
       lucide.createIcons();
     }
@@ -1459,10 +1511,25 @@
           badge.classList.add('hidden');
         }
       }
+
+      let activePenaltiesCount = 0;
+      Object.values(appState.allStudentsMap || {}).forEach(s => {
+        activePenaltiesCount += toArray(s?.penalties).filter(p => p.status === 'Active').length;
+      });
+      const penBadge = document.getElementById('nav-penalty-badge');
+      if (penBadge) {
+        if (activePenaltiesCount > 0 && isAdmin) {
+          penBadge.textContent = activePenaltiesCount;
+          penBadge.classList.remove('hidden');
+        } else {
+          penBadge.classList.add('hidden');
+        }
+      }
+
       const pendingMocks = getCourseMockTests().filter(m => !appState.mockMarks?.[m.id]).length;
       const mockBadge = document.getElementById('nav-mock-badge');
       if (mockBadge) {
-        if (pendingMocks > 0) {
+        if (pendingMocks > 0 && !isAdmin) {
           mockBadge.textContent = pendingMocks;
           mockBadge.classList.remove('hidden');
         } else {
@@ -1504,7 +1571,7 @@
     let adminManagedCourseId = 'course_btech_ee';
 
     // =========================================================================
-    // 8. MODULE 1: DASHBOARD OVERVIEW (MULTI-COURSE UNIFIED OR FILTERED)
+    // 8. MODULE 1: STUDENT DASHBOARD OVERVIEW (MULTI-COURSE UNIFIED OR FILTERED)
     // =========================================================================
     function renderDashboard() {
       const scopedCourses = getScopedCourses();
@@ -1512,10 +1579,9 @@
         ? `All Enrolled Courses (${scopedCourses.length})`
         : `${scopedCourses[0]?.name} (${scopedCourses[0]?.code})`;
 
-      const dailyGoalTotal = scopedCourses.reduce((acc, c) => acc + Number(c.dailyGoalHours || 5), 0);
-      const focusTarget = scopedCourses.length
-        ? Math.round(scopedCourses.reduce((acc, c) => acc + Number(c.focusTargetPct || 90), 0) / scopedCourses.length)
-        : 90;
+      const goals = getStudentEffectiveGoals();
+      const dailyGoalTotal = goals.dailyGoalTotal;
+      const focusTarget = goals.focusTarget;
 
       const courseSubjects = getScopedSubjects();
       const courseTasks = getCourseTasks();
@@ -1525,6 +1591,7 @@
       const completedTasks = courseTasks.filter(t => t.completed).length;
       const pendingTasks = courseTasks.filter(t => !t.completed && t.scheduledDate >= TODAY).length;
       const missedTasks = courseTasks.filter(t => !t.completed && t.scheduledDate < TODAY).length;
+      const penaltyTasksPending = courseTasks.filter(t => !t.completed && (t.isPenalty || t.source === 'Admin Penalty')).length;
 
       const todaySessions = courseSessions.filter(s => s.date === TODAY);
       const todayActualMins = todaySessions.reduce((acc, s) => acc + Math.round(s.totalSeconds / 60), 0);
@@ -1590,10 +1657,25 @@
             </div>
             <div class="flex items-baseline gap-2">
               <span class="text-2xl font-bold text-slate-900">${formatMinsToHrs(todayActualMins)}</span>
-              <span class="text-xs text-slate-500">/ ${dailyGoalTotal}h planned</span>
+              <span class="text-xs text-slate-500">/ ${dailyGoalTotal}h ${goals.isForcedDaily ? '(Penalty Quota)' : 'planned'}</span>
             </div>
             <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
               <div class="bg-blue-600 h-full rounded-full" style="width: ${Math.min(100, Math.round((todayActualMins / Math.max(1, dailyGoalTotal * 60)) * 100))}%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Unified To-Do Tasks</span>
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div><span class="text-2xl font-bold text-emerald-600">${completedTasks}</span><span class="block text-[11px] text-slate-500">Done</span></div>
+              <div class="h-8 w-px bg-slate-200"></div>
+              <div><span class="text-2xl font-bold text-amber-500">${pendingTasks}</span><span class="block text-[11px] text-slate-500">Pending</span></div>
+              <div class="h-8 w-px bg-slate-200"></div>
+              <div><span class="text-2xl font-bold text-red-600">${missedTasks}</span><span class="block text-[11px] text-slate-500">Missed</span></div>
+              ${penaltyTasksPending > 0 ? `<div class="h-8 w-px bg-slate-200"></div><div><span class="text-2xl font-bold text-red-700">${penaltyTasksPending}</span><span class="block text-[11px] text-red-600 font-bold">Penalty</span></div>` : ''}
             </div>
           </div>
 
@@ -1967,15 +2049,20 @@
                 const crs = getCourseById(t.courseId);
                 const isMissed = !t.completed && t.scheduledDate < TODAY;
                 const isCompletedLate = t.completed && t.completedAt && t.completedAt > t.scheduledDate;
+                const isPenalty = Boolean(t.isPenalty || t.source === 'Admin Penalty');
                 const prioBadge = t.priority === 'High' ? 'bg-red-50 text-red-700' : t.priority === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
-                const sourceBadge = t.source === 'Admin Approved'
+                const sourceBadge = isPenalty
+                  ? '<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-red-600 text-white">⚖️ MANDATORY PENALTY</span>'
+                  : t.source === 'Admin Assigned'
+                  ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-blue-100 text-blue-800">📌 Admin Assigned</span>'
+                  : t.source === 'Admin Approved'
                   ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-100 text-emerald-800">✓ Admin Approved</span>'
                   : t.source === 'AI Fallback'
                   ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-indigo-100 text-indigo-800">✨ AI Fallback</span>'
                   : '';
 
                 return `
-                  <div class="bg-white p-4 rounded-2xl border ${isMissed ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-sm flex items-start gap-3.5 transition hover:border-blue-300">
+                  <div class="bg-white p-4 rounded-2xl border ${isPenalty && !t.completed ? 'border-red-300 bg-red-50/30' : isMissed ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-sm flex items-start gap-3.5 transition hover:border-blue-300">
                     <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="toggleTaskComplete('${t.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
                     <div class="flex-1 min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
@@ -1996,7 +2083,7 @@
                       </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                      ${!isPenalty ? `<button onclick="openTaskModal('${t.id}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
                       <!-- ADMIN-ONLY DELETE BUTTON -->
                       <button onclick="deleteTask('${t.id}')" class="admin-only p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Admin Delete from RTDB"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
@@ -3185,9 +3272,9 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             }
             appState.courseApprovedPlans[plan.courseId] = appState.courseApprovedPlans[plan.courseId] || {};
             appState.courseApprovedPlans[plan.courseId][plan.id] = plan;
-            await syncAllApprovedPlansForStudent();
+            if (!isAdmin) await syncAllApprovedPlansForStudent();
             updateAdminBadge();
-            if (currentTab === 'admin' || currentTab === 'planner' || currentTab === 'todo') {
+            if (ADMIN_TABS.includes(currentTab) || currentTab === 'planner' || currentTab === 'todo') {
               renderCurrentTab();
             }
           }
@@ -3198,7 +3285,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
     window.adminSelectManagedCourse = (courseId) => {
       if (!requireAdmin("manage courses")) return;
       adminManagedCourseId = courseId;
-      renderAdmin();
+      renderAdminCourses();
       lucide.createIcons();
     };
 
@@ -3597,7 +3684,6 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
 
       appState.courseApprovedPlans[plan.courseId] = appState.courseApprovedPlans[plan.courseId] || {};
       appState.courseApprovedPlans[plan.courseId][plan.id] = plan;
-      await syncAllApprovedPlansForStudent();
 
       showToast(`Plan approved! Tasks automatically pushed to To-Do Lists of all ${getCourseById(plan.courseId).code} students.`, "success");
       renderCurrentTab();
@@ -3645,12 +3731,76 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       renderCurrentTab();
     };
 
-    function renderAdmin() {
+    // =========================================================================
+    // ADMIN SUB-MODULE A: STUDENT MONITORING & LEADERBOARD
+    // =========================================================================
+    function getAllStudentRows() {
+      return Object.entries(appState.allStudentsMap || {})
+        .filter(([suid]) => suid !== ADMIN_UID)
+        .map(([suid, sdata]) => {
+          const prof = sdata?.profile || {};
+          const stTasks = toArray(sdata?.tasks);
+          const stSess = toArray(sdata?.sessions);
+          const stMarks = toArray(sdata?.mockMarks);
+          const stPens = toArray(sdata?.penalties).filter(p => p.status === 'Active');
+          const disc = sdata?.disciplinaryStatus || { status: 'Active' };
+
+          const doneTasks = stTasks.filter(t => t.completed).length;
+          const missedTasks = stTasks.filter(t => !t.completed && t.scheduledDate < TODAY).length;
+          const penaltyPending = stTasks.filter(t => !t.completed && (t.isPenalty || t.source === 'Admin Penalty')).length;
+          const taskCompletionPct = stTasks.length ? Math.round((doneTasks / stTasks.length) * 100) : 0;
+
+          const todayMins = stSess.filter(s => s.date === TODAY).reduce((a, s) => a + Math.round((s.totalSeconds || 0) / 60), 0);
+          const totalStudyHrs = Number((stSess.reduce((a, s) => a + (s.totalSeconds || 0) / 3600, 0)).toFixed(1));
+          const avgFocus = stSess.length ? Math.round(stSess.reduce((a, s) => a + Number(s.focusPct || 100), 0) / stSess.length) : 100;
+          const totalDistMins = Math.round(stSess.reduce((a, s) => a + Number(s.distractionSeconds || 0), 0) / 60);
+          const totalDistEvents = stSess.reduce((a, s) => a + toArray(s.distractions).length, 0);
+          const avgMockScore = stMarks.length ? Math.round(stMarks.reduce((a, m) => a + Number(m.scorePct || 0), 0) / stMarks.length) : null;
+
+          const enrIds = toArray(prof.enrolledCourses);
+          const enrCodes = enrIds.map(cid => getCourseById(cid).code).join(', ') || 'None';
+
+          const statusLabel = disc.frozen || stPens.some(p => p.type === 'Portal Freeze')
+            ? 'Frozen / Restricted'
+            : stPens.length > 0
+            ? `Penalty (${stPens.length})`
+            : disc.status && disc.status !== 'Active'
+            ? disc.status
+            : 'Active';
+
+          return {
+            uid: suid,
+            name: prof.name || suid.slice(0, 8),
+            email: prof.email || suid,
+            enrIds,
+            enrCodes,
+            doneTasks,
+            totalTasks: stTasks.length,
+            missedTasks,
+            penaltyPending,
+            taskCompletionPct,
+            todayMins,
+            totalStudyHrs,
+            avgFocus,
+            totalDistMins,
+            totalDistEvents,
+            avgMockScore,
+            activePenalties: stPens,
+            allPenalties: toArray(sdata?.penalties),
+            disc,
+            statusLabel
+          };
+        })
+        .sort((a, b) => b.avgFocus - a.avgFocus || b.totalStudyHrs - a.totalStudyHrs);
+    }
+
+    function renderAdminMonitor() {
       if (!isAdmin) return;
-      const managedCourse = appState.courses.find(c => c.id === adminManagedCourseId) || appState.courses[0];
-      adminManagedCourseId = managedCourse.id;
-      const managedMocks = toArray(appState.mockTests).filter(m => m.courseId === managedCourse.id);
-      const studentList = Object.entries(appState.allStudentsMap || {});
+      const students = getAllStudentRows();
+      const totalStudents = students.length;
+      const underPenaltyCount = students.filter(s => s.activePenalties.length > 0 || s.statusLabel !== 'Active').length;
+      const lowFocusCount = students.filter(s => s.avgFocus < 80 || s.missedTasks >= 3).length;
+      const avgCohortFocus = totalStudents ? Math.round(students.reduce((a, s) => a + s.avgFocus, 0) / totalStudents) : 100;
 
       const main = document.getElementById('main-view');
       main.innerHTML = `
@@ -3658,13 +3808,117 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
           <div class="flex items-center gap-2.5">
             <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
             <div>
-              <p class="text-xs font-bold">Authenticated Administrator Console (UID: ${ADMIN_UID})</p>
-              <p class="text-[11px] text-slate-300">Exclusive write & delete privileges enforced by Firebase Realtime Database Security Rules.</p>
+              <p class="text-xs font-bold">Admin Command Center — Zero Student Clutter Mode</p>
+              <p class="text-[11px] text-slate-300">Exclusively for course management, task assignment, student monitoring, and disciplinary enforcement.</p>
             </div>
           </div>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">Admin Verified</span>
+          <div class="flex items-center gap-2">
+            <button onclick="switchTab('admin-assign')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl">+ Assign Task</button>
+            <button onclick="openIssuePunishmentModal()" class="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-xl">⚖️ Issue Punishment</button>
+          </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Total Enrolled Students</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${totalStudents}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Live RTDB accounts</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Cohort Average Focus</p>
+            <p class="text-2xl font-bold text-blue-600 mt-1">${avgCohortFocus}%</p>
+            <p class="text-[11px] text-slate-400 mt-1">Across all logged study sessions</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Flagged Low Focus / Missed</p>
+            <p class="text-2xl font-bold text-amber-600 mt-1">${lowFocusCount}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Focus &lt; 80% or 3+ missed tasks</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <p class="text-xs text-slate-500">Under Disciplinary Action</p>
+            <p class="text-2xl font-bold text-red-600 mt-1">${underPenaltyCount}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Active warnings, penalties, or freeze</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Live Student Performance, Focus & Disciplinary Telemetry</h2>
+              <p class="text-xs text-slate-500">Monitor student compliance in real time and assign tasks or issue disciplinary punishments directly.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
+                <tr>
+                  <th class="px-4 py-3">Student</th>
+                  <th class="px-4 py-3">Courses</th>
+                  <th class="px-4 py-3">Study Time</th>
+                  <th class="px-4 py-3">Tasks (Done / Missed)</th>
+                  <th class="px-4 py-3">Focus & Distractions</th>
+                  <th class="px-4 py-3">Mock Avg</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Admin Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${students.length ? students.map(st => {
+                  const statusBadge = st.statusLabel === 'Active'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">Active</span>'
+                    : `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-extrabold text-[10px]">${st.statusLabel}</span>`;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3.5">
+                        <p class="font-bold text-slate-900">${st.name}</p>
+                        <p class="text-[11px] text-slate-400">${st.email}</p>
+                      </td>
+                      <td class="px-4 py-3.5 font-semibold text-indigo-700">${st.enrCodes}</td>
+                      <td class="px-4 py-3.5">
+                        <p class="font-bold text-slate-900">${formatMinsToHrs(st.todayMins)} today</p>
+                        <p class="text-[11px] text-slate-400">${st.totalStudyHrs}h total</p>
+                      </td>
+                      <td class="px-4 py-3.5">
+                        <span class="font-bold text-emerald-600">${st.doneTasks}/${st.totalTasks} (${st.taskCompletionPct}%)</span>
+                        <span class="block text-[11px] ${st.missedTasks > 0 ? 'text-red-600 font-bold' : 'text-slate-400'}">${st.missedTasks} missed ${st.penaltyPending ? `· ${st.penaltyPending} penalty` : ''}</span>
+                      </td>
+                      <td class="px-4 py-3.5">
+                        <span class="font-bold ${st.avgFocus >= 85 ? 'text-blue-600' : 'text-red-600'}">${st.avgFocus}% Focus</span>
+                        <span class="block text-[11px] text-slate-400">${st.totalDistMins}m (${st.totalDistEvents} alerts)</span>
+                      </td>
+                      <td class="px-4 py-3.5 font-bold text-slate-700">${st.avgMockScore !== null ? st.avgMockScore + '%' : '—'}</td>
+                      <td class="px-4 py-3.5">${statusBadge}</td>
+                      <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+                        <button onclick="openAssignSingleStudentTaskModal('${st.uid}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px]" title="Assign Task">
+                          + Task
+                        </button>
+                        <button onclick="openIssuePunishmentModal('${st.uid}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px]" title="Punish or Warn">
+                          ⚖️ Punish
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No students have signed in yet. Once students register, their live metrics appear here.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // ADMIN SUB-MODULE B: COURSES, SUBJECTS & MOCK TESTS
+    // =========================================================================
+    function renderAdminCourses() {
+      if (!isAdmin) return;
+      const managedCourse = appState.courses.find(c => c.id === adminManagedCourseId) || appState.courses[0];
+      adminManagedCourseId = managedCourse.id;
+      const managedMocks = toArray(appState.mockTests).filter(m => m.courseId === managedCourse.id);
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
@@ -3805,11 +4059,279 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </table>
           </div>
         </div>
+      `;
+    }
+
+    // =========================================================================
+    // ADMIN SUB-MODULE C: ASSIGN TASKS (COURSE-WIDE OR INDIVIDUAL) & PLAN QUEUE
+    // =========================================================================
+    window.setAdminAssignTargetType = (val) => {
+      adminAssignTargetType = val;
+      renderAdminAssign();
+      lucide.createIcons();
+    };
+
+    window.onAdminAssignCourseChange = (cid) => {
+      const c = getCourseById(cid);
+      const subs = toArray(c.subjects);
+      const subSel = document.getElementById('aa-subject');
+      if (subSel) {
+        subSel.innerHTML = `
+          ${subs.map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+          <option value="__OTHER__">General / Full Course</option>
+        `;
+      }
+    };
+
+    window.submitAdminDirectTask = async (e) => {
+      e.preventDefault();
+      if (!requireAdmin("assign tasks to students")) return;
+      const targetType = document.getElementById('aa-target-type').value;
+      const courseId = document.getElementById('aa-course').value;
+      const studentUid = document.getElementById('aa-student')?.value;
+      const subjectId = document.getElementById('aa-subject').value;
+      const title = document.getElementById('aa-title').value.trim();
+      const desc = document.getElementById('aa-desc').value.trim();
+      const priority = document.getElementById('aa-priority').value;
+      const scheduledDate = document.getElementById('aa-date').value;
+      const timeSlot = document.getElementById('aa-slot').value.trim() || 'Scheduled by Admin';
+
+      if (!title) return showToast("Please enter a task title.", "warning");
+
+      if (targetType === 'COURSE') {
+        const subName = subjectId === '__OTHER__' ? getCourseById(courseId).name : getSubject(subjectId).name;
+        const directPlan = {
+          id: 'adm_plan_' + uid(),
+          courseId,
+          studentUid: ADMIN_UID,
+          studentName: 'Administrator Assignment',
+          title: `Admin Assignment: ${title}`,
+          horizon: 'Assigned',
+          createdAt: new Date().toISOString(),
+          approvedDate: scheduledDate,
+          status: 'Admin Approved',
+          submittedAt: Date.now(),
+          timeoutSeconds: 45,
+          blocks: [{ day: 'Day 1', time: timeSlot, subject: subName, topic: title, type: 'Study' }],
+          auditLog: [{ time: new Date().toLocaleTimeString(), event: `Assigned directly by Admin to all ${getCourseById(courseId).code} students.` }]
+        };
+        if (db) {
+          await fanOutApprovedPlanToEnrolledStudents(directPlan);
+        }
+        showToast(`Task "${title}" assigned to ALL students enrolled in ${getCourseById(courseId).code}!`, "success");
+      } else {
+        if (!studentUid) return showToast("Please select a student.", "warning");
+        const taskObj = {
+          id: 'adm_tsk_' + uid(),
+          courseId,
+          title,
+          description: desc || `Assigned directly by Administrator (${timeSlot})`,
+          subjectId,
+          customSubjectName: subjectId === '__OTHER__' ? getCourseById(courseId).name : '',
+          studyMethod: 'Admin Assigned',
+          category: 'Assignment',
+          priority,
+          scheduledDate,
+          deadline: scheduledDate,
+          reminder: '',
+          recurring: 'None',
+          source: 'Admin Assigned',
+          completed: false,
+          completedAt: null
+        };
+        if (db) {
+          await set(ref(db, `studyflow/users/${studentUid}/tasks/${taskObj.id}`), taskObj);
+        }
+        showToast(`Task "${title}" pushed directly to student's To-Do List!`, "success");
+      }
+      e.target.reset();
+    };
+
+    window.openAssignSingleStudentTaskModal = (studentUid) => {
+      if (!requireAdmin("assign individual tasks")) return;
+      const students = getAllStudentRows();
+      const st = students.find(s => s.uid === studentUid) || students[0];
+      const firstCourseId = st?.enrIds?.[0] || appState.courses[0]?.id;
+      const subs = toArray(getCourseById(firstCourseId).subjects);
+
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Assign Direct Task to Student</h3>
+            <p class="text-xs text-slate-500">Target: <strong>${st ? st.name : studentUid}</strong></p>
+          </div>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="submitQuickIndividualTask(event, '${studentUid}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Course</label>
+              <select id="qit-course" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${appState.courses.map(c => `<option value="${c.id}" ${c.id === firstCourseId ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Subject</label>
+              <select id="qit-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                ${subs.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+                <option value="__OTHER__">General Course Task</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Task Title *</label>
+            <input type="text" id="qit-title" required placeholder="e.g., Complete 50 PYQs on Network Theorems" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Scheduled Date *</label>
+              <input type="date" id="qit-date" required value="${TODAY}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Priority</label>
+              <select id="qit-prio" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                <option>High</option><option>Medium</option><option>Low</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Push to Student To-Do</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.submitQuickIndividualTask = async (e, studentUid) => {
+      e.preventDefault();
+      if (!requireAdmin("assign tasks")) return;
+      const courseId = document.getElementById('qit-course').value;
+      const subjectId = document.getElementById('qit-subject').value;
+      const title = document.getElementById('qit-title').value.trim();
+      const scheduledDate = document.getElementById('qit-date').value;
+      const priority = document.getElementById('qit-prio').value;
+
+      const taskObj = {
+        id: 'adm_tsk_' + uid(),
+        courseId,
+        title,
+        description: 'Assigned directly by Administrator',
+        subjectId,
+        customSubjectName: subjectId === '__OTHER__' ? getCourseById(courseId).name : '',
+        studyMethod: 'Admin Assigned',
+        category: 'Assignment',
+        priority,
+        scheduledDate,
+        deadline: scheduledDate,
+        reminder: '',
+        recurring: 'None',
+        source: 'Admin Assigned',
+        completed: false,
+        completedAt: null
+      };
+      if (db) await set(ref(db, `studyflow/users/${studentUid}/tasks/${taskObj.id}`), taskObj);
+      closeCustomModal();
+      showToast(`Assigned "${title}" directly to student's To-Do List!`, "success");
+    };
+
+    function renderAdminAssign() {
+      if (!isAdmin) return;
+      const firstCourse = appState.courses[0];
+      const firstSubs = toArray(firstCourse?.subjects);
+      const students = getAllStudentRows();
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="send" class="w-4 h-4 text-blue-600"></i>
+              Direct Task & Schedule Assignment (Admin Only)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Push mandatory tasks either to every student enrolled in a course or to a single targeted student.</p>
+          </div>
+
+          <form onsubmit="submitAdminDirectTask(event)" class="space-y-3.5 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Assignment Target</label>
+                <select id="aa-target-type" onchange="setAdminAssignTargetType(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold">
+                  <option value="COURSE" ${adminAssignTargetType === 'COURSE' ? 'selected' : ''}>Entire Course (All Enrolled Students)</option>
+                  <option value="STUDENT" ${adminAssignTargetType === 'STUDENT' ? 'selected' : ''}>Individual Student</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Course</label>
+                <select id="aa-course" onchange="onAdminAssignCourseChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold">
+                  ${appState.courses.map(c => `<option value="${c.id}">${c.name} (${c.code})</option>`).join('')}
+                </select>
+              </div>
+              ${adminAssignTargetType === 'STUDENT' ? `
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Target Student *</label>
+                  <select id="aa-student" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold">
+                    ${students.length ? students.map(s => `<option value="${s.uid}">${s.name} (${s.email})</option>`).join('') : '<option value="">No students registered yet</option>'}
+                  </select>
+                </div>
+              ` : `
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Subject</label>
+                  <select id="aa-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                    ${firstSubs.map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+                    <option value="__OTHER__">General / Full Course</option>
+                  </select>
+                </div>
+              `}
+            </div>
+
+            ${adminAssignTargetType === 'STUDENT' ? `
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Subject</label>
+                <select id="aa-subject" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                  ${firstSubs.map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}
+                  <option value="__OTHER__">General / Full Course</option>
+                </select>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label class="block font-semibold text-slate-700 mb-1">Task / Assignment Title *</label>
+                <input type="text" id="aa-title" required placeholder="e.g., Complete Unit 2 PYQs & Submit Summary Notes" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Scheduled Date *</label>
+                <input type="date" id="aa-date" required value="${TODAY}" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Priority</label>
+                <select id="aa-priority" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                  <option>High</option><option>Medium</option><option>Low</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Suggested Time Slot</label>
+                <input type="text" id="aa-slot" placeholder="e.g., 18:00 - 20:00" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Instructions</label>
+                <input type="text" id="aa-desc" placeholder="Optional instructions..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+              <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm flex items-center gap-2">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Assign & Push to To-Do List
+              </button>
+            </div>
+          </form>
+        </div>
 
         <div class="space-y-4">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">Study Plan Review Queue (Approving pushes tasks to ALL students enrolled in that course)</h3>
-          </div>
+          <h3 class="text-sm font-bold text-slate-900">Student-Submitted Study Plan Review Queue</h3>
           ${toArray(appState.reviewQueue).length ? toArray(appState.reviewQueue).map(plan => {
             const elapsed = Math.floor((Date.now() - plan.submittedAt) / 1000);
             const remaining = Math.max(0, plan.timeoutSeconds - elapsed);
@@ -3843,34 +4365,291 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             `;
           }).join('') : '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-xs text-slate-400 text-center">No student plans currently in the review queue.</div>'}
         </div>
+      `;
+    }
 
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <h3 class="text-sm font-bold text-slate-900">Enrolled Students Live Monitor (${studentList.length})</h3>
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+    // =========================================================================
+    // ADMIN SUB-MODULE D: DISCIPLINARY ACTIONS & STUDENT PUNISHMENT CENTER
+    // =========================================================================
+    window.openIssuePunishmentModal = (preselectedStudentUid = '') => {
+      if (!requireAdmin("issue student punishments")) return;
+      const students = getAllStudentRows();
+      if (!students.length) {
+        return showToast("No registered students available yet.", "warning");
+      }
+      const targetUid = preselectedStudentUid || students[0].uid;
+
+      openCustomModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center">
+              <i data-lucide="gavel" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Issue Disciplinary Action / Punishment</h3>
+              <p class="text-xs text-slate-500">Syncs immediately to student's account & To-Do list in Firebase RTDB.</p>
+            </div>
+          </div>
+          <button onclick="closeCustomModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="submitAdminPunishment(event)" class="space-y-3.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Select Student *</label>
+            <select id="pun-student" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold">
+              ${students.map(s => `<option value="${s.uid}" ${s.uid === targetUid ? 'selected' : ''}>${s.name} (${s.email}) — Focus: ${s.avgFocus}%, Missed: ${s.missedTasks}</option>`).join('')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Punishment / Disciplinary Type *</label>
+            <select id="pun-type" onchange="onPunishmentTypeChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold text-red-700">
+              <option value="Penalty Assignment">1. Extra Penalty Assignment (Injects Mandatory To-Do Task)</option>
+              <option value="Strict Focus Quota">2. Strict Focus Lock (Raises Required Daily Hours & Focus %)</option>
+              <option value="Official Warning">3. Official Disciplinary Warning Banner</option>
+              <option value="Portal Freeze">4. Account Disciplinary Restriction / Freeze</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Violation Reason / Notice Message *</label>
+            <input type="text" id="pun-reason" required placeholder="e.g., Repeated YouTube distractions during study session & 4 missed tasks" class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
+
+          <div id="pun-task-fields" class="p-3 rounded-xl bg-red-50/50 border border-red-200 space-y-2.5">
+            <p class="text-[11px] font-bold text-red-800 uppercase">Mandatory Penalty Task Details</p>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Penalty Task Title *</label>
+              <input type="text" id="pun-task-title" value="PENALTY: Complete 100 Practice Questions + Written Reflection" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Strict Due Date *</label>
+              <input type="date" id="pun-task-date" value="${TODAY}" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+            </div>
+          </div>
+
+          <div id="pun-quota-fields" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Forced Daily Study Hours</label>
+              <input type="number" id="pun-daily-hrs" step="0.5" min="1" max="16" value="8" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Forced Minimum Focus %</label>
+              <input type="number" id="pun-min-focus" min="50" max="100" value="95" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold">Enforce Punishment</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.onPunishmentTypeChange = (val) => {
+      document.getElementById('pun-task-fields')?.classList.toggle('hidden', val !== 'Penalty Assignment');
+      document.getElementById('pun-quota-fields')?.classList.toggle('hidden', val !== 'Strict Focus Quota');
+    };
+
+    window.submitAdminPunishment = async (e) => {
+      e.preventDefault();
+      if (!requireAdmin("enforce punishments")) return;
+      const studentUid = document.getElementById('pun-student').value;
+      const type = document.getElementById('pun-type').value;
+      const reason = document.getElementById('pun-reason').value.trim();
+      const penaltyId = 'pen_' + uid();
+
+      const studentNode = appState.allStudentsMap?.[studentUid] || {};
+      const firstCourseId = toArray(studentNode?.profile?.enrolledCourses)[0] || appState.courses[0]?.id;
+
+      let penaltyTaskId = '';
+      let forcedDailyHours = 0;
+      let forcedMinFocus = 0;
+
+      if (type === 'Penalty Assignment') {
+        const pTitle = document.getElementById('pun-task-title').value.trim() || 'PENALTY: Mandatory Remedial Assignment';
+        const pDate = document.getElementById('pun-task-date').value || TODAY;
+        penaltyTaskId = 'pen_tsk_' + uid();
+        const penaltyTask = {
+          id: penaltyTaskId,
+          penaltyId,
+          courseId: firstCourseId,
+          title: pTitle,
+          description: `Disciplinary Penalty Issued by Admin: ${reason}`,
+          subjectId: '__OTHER__',
+          customSubjectName: 'Disciplinary Penalty',
+          studyMethod: 'Penalty Task',
+          category: 'Assignment',
+          priority: 'High',
+          scheduledDate: pDate,
+          deadline: pDate,
+          reminder: '',
+          recurring: 'None',
+          source: 'Admin Penalty',
+          isPenalty: true,
+          completed: false,
+          completedAt: null
+        };
+        if (db) await set(ref(db, `studyflow/users/${studentUid}/tasks/${penaltyTaskId}`), penaltyTask);
+      } else if (type === 'Strict Focus Quota') {
+        forcedDailyHours = Number(document.getElementById('pun-daily-hrs').value) || 8;
+        forcedMinFocus = Number(document.getElementById('pun-min-focus').value) || 95;
+      }
+
+      const penaltyRecord = {
+        id: penaltyId,
+        studentUid,
+        type,
+        reason,
+        penaltyTaskId,
+        forcedDailyHours,
+        forcedMinFocus,
+        issuedAt: TODAY,
+        status: 'Active'
+      };
+
+      const discStatus = {
+        status: type,
+        reason,
+        forcedDailyHours,
+        forcedMinFocus,
+        frozen: type === 'Portal Freeze',
+        updatedAt: TODAY
+      };
+
+      if (db) {
+        await set(ref(db, `studyflow/users/${studentUid}/penalties/${penaltyId}`), penaltyRecord);
+        await set(ref(db, `studyflow/users/${studentUid}/disciplinaryStatus`), discStatus);
+      }
+
+      closeCustomModal();
+      showToast(`Disciplinary action (${type}) enforced on student in RTDB!`, "warning");
+      renderCurrentTab();
+    };
+
+    window.adminLiftPunishment = async (studentUid, penaltyId) => {
+      if (!requireAdmin("lift student punishments")) return;
+      if (!db) return;
+      await update(ref(db, `studyflow/users/${studentUid}/penalties/${penaltyId}`), {
+        status: 'Lifted',
+        liftedAt: TODAY
+      });
+
+      const sdata = appState.allStudentsMap?.[studentUid] || {};
+      const remainingActive = toArray(sdata?.penalties).filter(p => p.id !== penaltyId && p.status === 'Active');
+      if (remainingActive.length === 0) {
+        await set(ref(db, `studyflow/users/${studentUid}/disciplinaryStatus`), {
+          status: 'Active',
+          reason: '',
+          forcedDailyHours: 0,
+          forcedMinFocus: 0,
+          frozen: false,
+          updatedAt: TODAY
+        });
+      }
+      showToast("Punishment lifted and student status restored.", "success");
+      renderCurrentTab();
+    };
+
+    window.adminDeletePunishment = async (studentUid, penaltyId, penaltyTaskId = '') => {
+      if (!requireAdmin("delete punishment records from RTDB")) return;
+      if (!db) return;
+      await remove(ref(db, `studyflow/users/${studentUid}/penalties/${penaltyId}`));
+      if (penaltyTaskId) {
+        await remove(ref(db, `studyflow/users/${studentUid}/tasks/${penaltyTaskId}`));
+      }
+      const sdata = appState.allStudentsMap?.[studentUid] || {};
+      const remainingActive = toArray(sdata?.penalties).filter(p => p.id !== penaltyId && p.status === 'Active');
+      if (remainingActive.length === 0) {
+        await set(ref(db, `studyflow/users/${studentUid}/disciplinaryStatus`), {
+          status: 'Active',
+          reason: '',
+          forcedDailyHours: 0,
+          forcedMinFocus: 0,
+          frozen: false,
+          updatedAt: TODAY
+        });
+      }
+      showToast("Punishment record permanently deleted from RTDB.", "info");
+      renderCurrentTab();
+    };
+
+    function renderAdminDiscipline() {
+      if (!isAdmin) return;
+      const students = getAllStudentRows();
+      const allPenaltyRows = [];
+      students.forEach(st => {
+        st.allPenalties.forEach(p => {
+          allPenaltyRows.push({ ...p, studentName: st.name, studentEmail: st.email });
+        });
+      });
+      allPenaltyRows.sort((a, b) => (a.status === 'Active' ? -1 : 1));
+
+      const main = document.getElementById('main-view');
+      main.innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="gavel" class="w-4 h-4 text-red-600"></i>
+              Disciplinary Actions & Student Punishment Center
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Issue extra penalty To-Do tasks, raise daily study & focus quotas, display warning banners, or restrict accounts.</p>
+          </div>
+          <button onclick="openIssuePunishmentModal()" class="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2">
+            <i data-lucide="gavel" class="w-4 h-4"></i> Issue New Punishment / Warning
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h3 class="text-sm font-bold text-slate-900">Disciplinary Ledger (${allPenaltyRows.length} Records)</h3>
+          </div>
+          <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
                 <tr>
-                  <th class="px-4 py-2.5">Student</th>
-                  <th class="px-4 py-2.5">Enrolled Courses</th>
-                  <th class="px-4 py-2.5">Tasks Done / Total</th>
-                  <th class="px-4 py-2.5">Sessions Logged</th>
+                  <th class="px-4 py-3">Student</th>
+                  <th class="px-4 py-3">Punishment Type</th>
+                  <th class="px-4 py-3">Reason & Terms</th>
+                  <th class="px-4 py-3">Issued Date</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Admin Control</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${studentList.length ? studentList.map(([suid, sdata]) => {
-                  const prof = sdata?.profile || {};
-                  const stTasks = toArray(sdata?.tasks);
-                  const stSess = toArray(sdata?.sessions);
-                  const enrCodes = toArray(prof.enrolledCourses).map(cid => getCourseById(cid).code).join(', ') || 'None';
-                  return `
-                    <tr>
-                      <td class="px-4 py-2.5 font-bold text-slate-900">${prof.name || suid.slice(0, 8)} <span class="block text-[10px] font-normal text-slate-400">${prof.email || suid}</span></td>
-                      <td class="px-4 py-2.5 text-indigo-700 font-semibold">${enrCodes}</td>
-                      <td class="px-4 py-2.5">${stTasks.filter(t => t.completed).length} / ${stTasks.length}</td>
-                      <td class="px-4 py-2.5">${stSess.length} sessions</td>
-                    </tr>
-                  `;
-                }).join('') : '<tr><td colspan="4" class="px-4 py-4 text-center text-slate-400">No student records synced yet.</td></tr>'}
+                ${allPenaltyRows.length ? allPenaltyRows.map(p => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-3.5">
+                      <p class="font-bold text-slate-900">${p.studentName}</p>
+                      <p class="text-[11px] text-slate-400">${p.studentEmail}</p>
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <span class="px-2 py-0.5 rounded bg-red-50 text-red-700 font-bold text-[11px]">${p.type}</span>
+                    </td>
+                    <td class="px-4 py-3.5 text-slate-700">
+                      <p class="font-medium">${p.reason}</p>
+                      ${p.forcedDailyHours ? `<p class="text-[11px] text-amber-700 font-semibold">Quota: ${p.forcedDailyHours}h/day · ${p.forcedMinFocus}% Focus</p>` : ''}
+                    </td>
+                    <td class="px-4 py-3.5 text-slate-500">${p.issuedAt}</td>
+                    <td class="px-4 py-3.5">
+                      ${p.status === 'Active'
+                        ? '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-extrabold text-[10px]">ACTIVE</span>'
+                        : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">LIFTED</span>'}
+                    </td>
+                    <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+                      ${p.status === 'Active' ? `
+                        <button onclick="adminLiftPunishment('${p.studentUid}', '${p.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px]">
+                          Lift / Forgive
+                        </button>
+                      ` : ''}
+                      <button onclick="adminDeletePunishment('${p.studentUid}', '${p.id}', '${p.penaltyTaskId || ''}')" class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg" title="Delete Record from RTDB">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No disciplinary actions issued yet.</td></tr>
+                `}
               </tbody>
             </table>
           </div>
@@ -3878,6 +4657,8 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       `;
     }
 
+    // =========================================================================
+    // 14. MODULE 7: STUDENT AUTOMATIC SYLLABUS PROGRESS, NOTES & SETTINGS
     // =========================================================================
     // 14. MODULE 7: AUTOMATIC SYLLABUS PROGRESS, NOTES & SETTINGS
     // =========================================================================
