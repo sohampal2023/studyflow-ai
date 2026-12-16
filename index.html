@@ -2168,7 +2168,7 @@
                         ${sourceBadge}
                         <span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${prioBadge}">${t.priority}</span>
                         <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-blue-50 text-blue-700">${t.studyMethod || t.category}</span>
-                        ${t.completionStatus ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${t.completionStatus.includes('Partial')?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800'}">${t.completionStatus}</span>` : ''}
+                        ${t.completionStatus ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${t.completionStatus.includes('Partial') || t.completionStatus.includes('Awaiting') ? 'bg-amber-100 text-amber-800' : t.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">${escapeHtml(t.completionStatus)}</span>` : ''}
                         ${isMissed ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-red-100 text-red-700">Missed / Overdue</span>` : ''}
                         ${isCompletedLate ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800">Completed Late (${t.completedAt})</span>` : ''}
                       </div>
@@ -2340,8 +2340,26 @@
     };
     function startTopicQuiz(task, submission) {
       const subject = task.customSubjectName || getSubject(task.subjectId)?.name || '';
-      const qs = toArray(appState.questionBank).filter(q => (!q.courseId || q.courseId === task.courseId) && (!q.subject || q.subject.toLowerCase() === subject.toLowerCase()) && (!q.topic || q.topic.toLowerCase() === task.title.toLowerCase()));
-      if (!qs.length) { task.completed = true; task.completedAt = TODAY; task.completionStatus = 'Evidence Submitted — Quiz Pending'; task.submissionId = submission.id; saveTaskItemToRTDB(task); showToast('Evidence saved. No matching MCQ bank found yet; task marked evidence-submitted.', 'info'); renderCurrentTab(); return; }
+      const course = getCourseById(task.courseId);
+      const subjectObj = task.subjectId === '__OTHER__' ? null : getSubject(task.subjectId);
+      const subjectName = task.customSubjectName || subjectObj?.name || subject;
+      const topicId = task.topicId || task.topicKey || task.title;
+      const qs = toArray(appState.questionBank).filter(q =>
+        q.courseId === task.courseId &&
+        q.subjectId === task.subjectId &&
+        q.topicName === task.title &&
+        (!task.topicId || !q.topicId || q.topicId === task.topicId)
+      );
+      if (!qs.length) {
+        task.completed = false;
+        task.completedAt = null;
+        task.completionStatus = 'Awaiting CBT — no matching topic questions';
+        task.submissionId = submission.id;
+        await saveTaskItemToRTDB(task);
+        showToast('Evidence saved. No exact course/subject/topic CBT questions are available yet. The task remains visible as Awaiting CBT.', 'warning');
+        renderCurrentTab();
+        return;
+      }
       let index = 0, answers = [], started = Date.now(), questionTimer = null, tabViolation = false;
       const renderQ = () => { const q = qs[index]; if(questionTimer) clearInterval(questionTimer); openCustomModal(`<div class="space-y-4"><div class="flex justify-between text-xs"><strong>CBT · ${escapeHtml(task.title)}</strong><span>Question ${index+1}/${qs.length} · <b id="cbt-time-left">${Number(q.timeSeconds)||60}s</b></span></div><div class="h-1.5 bg-slate-100 rounded-full"><div class="h-1.5 bg-blue-600 rounded-full" style="width:${(index+1)/qs.length*100}%"></div></div><p class="text-sm font-semibold">${escapeHtml(q.question)}</p><div class="space-y-2">${q.options.map((o,i)=>`<label class="flex gap-2 p-3 border rounded-xl cursor-pointer"><input type="radio" name="cbt-answer" value="${i}" ${answers[index]===i?'checked':''}/> ${String.fromCharCode(65+i)}. ${escapeHtml(o)}</label>`).join('')}</div><div class="flex justify-between"><span class="text-[11px] text-slate-400">No tab switching during this attempt</span><button onclick="submitCBTAnswer(${index},'${task.id}','${submission.id}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl">${index===qs.length-1?'Finish test':'Next question'}</button></div></div>`); window.__cbt={qs,index,answers,taskId:task.id,submissionId:submission.id,started}; let remaining=Number(q.timeSeconds)||60; questionTimer=setInterval(()=>{remaining--;const el=document.getElementById('cbt-time-left');if(el)el.textContent=remaining+'s';if(remaining<=0){clearInterval(questionTimer);if(!answers[index] && answers[index]!==0) answers[index]=-1; if(index<qs.length-1){index++;renderQ();}else finishCBT();}},1000); };
       window.submitCBTAnswer = (idx) => { const selected=document.querySelector('input[name="cbt-answer"]:checked'); if(!selected){showToast('Select an answer to continue.','warning');return;} answers[idx]=Number(selected.value); if(idx<qs.length-1){index++;renderQ();}else window.finishCBT(); };
@@ -5078,17 +5096,107 @@
     };
 
     function renderQuestionBankPanel() {
+      if (!requireAdmin("manage the topic CBT question bank")) return;
       const main = document.getElementById('main-view'); if (!main) return;
-      main.insertAdjacentHTML('beforeend', `<section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><div><h2 class="font-bold text-slate-900">Topic-linked MCQ question bank</h2><p class="text-xs text-slate-500 mt-1">Import CSV rows. Correct answer uses A/B/C/D or 0/1/2/3. Time is seconds per question.</p></div><textarea id="mcq-csv" rows="5" class="w-full border border-slate-200 rounded-xl p-3 text-xs font-mono" placeholder="courseId,subject,topic,question,A,B,C,D,correctAnswer,timeSeconds
-course_btech_ee,Math,Integration,What is integral of 1?,x,1,x²,0,B,45"></textarea><div class="flex gap-2"><button onclick="importQuestionCSV()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold">Import questions</button><span class="text-xs text-slate-500 self-center">${toArray(appState.questionBank).length} questions available</span></div></section>`);
+      const courseOptions = toArray(appState.courses).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+      const sampleCSV = `courseId,subjectId,topicId,courseName,subjectName,topicName,question,A,B,C,D,correctAnswer,timeSeconds,explanation
+course_rrb_ntpc,rrb_math,rrb_percentages,RRB NTPC & Group D,Mathematics,Percentage,What is 20% of 150?,20,25,30,35,C,45,20/100 × 150 = 30`;
+      main.insertAdjacentHTML('beforeend', `
+        <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div><h2 class="font-bold text-slate-900">Topic-wise CBT Question Bank</h2>
+          <p class="text-xs text-slate-500 mt-1">Choose the same course, subject and topic tree used by student To-Do tasks. Only exact matches are used in a student's CBT.</p></div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label class="text-xs font-semibold">Course<select id="qb-course" onchange="qbCourseChanged()" class="mt-1 w-full border rounded-xl p-2 text-xs">${courseOptions}</select></label>
+            <label class="text-xs font-semibold">Subject<select id="qb-subject" onchange="qbSubjectChanged()" class="mt-1 w-full border rounded-xl p-2 text-xs"></select></label>
+            <label class="text-xs font-semibold">Topic<select id="qb-topic" class="mt-1 w-full border rounded-xl p-2 text-xs"></select></label>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label class="text-xs font-semibold md:col-span-2">Question<textarea id="qb-question" rows="2" class="mt-1 w-full border rounded-xl p-2 text-xs"></textarea></label>
+            ${['A','B','C','D'].map(k=>`<label class="text-xs font-semibold">Option ${k}<input id="qb-opt-${k}" class="mt-1 w-full border rounded-xl p-2 text-xs"></label>`).join('')}
+            <label class="text-xs font-semibold">Correct answer<select id="qb-correct" class="mt-1 w-full border rounded-xl p-2 text-xs"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>
+            <label class="text-xs font-semibold">Time per question (seconds)<input id="qb-time" type="number" min="5" value="60" class="mt-1 w-full border rounded-xl p-2 text-xs"></label>
+            <label class="text-xs font-semibold md:col-span-2">Explanation (optional)<textarea id="qb-explanation" rows="2" class="mt-1 w-full border rounded-xl p-2 text-xs"></textarea></label>
+          </div>
+          <div class="flex flex-wrap gap-2"><button onclick="saveSingleCBTQuestion()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold">Save question</button><span class="text-xs text-slate-500 self-center">${toArray(appState.questionBank).length} questions in bank</span></div>
+          <div class="border-t pt-4 space-y-2">
+            <h3 class="text-sm font-bold">CSV bulk import</h3>
+            <p class="text-xs text-slate-500">CSV must include the full topic identifiers and names. Quote fields containing commas. Correct answer: A/B/C/D.</p>
+            <textarea id="mcq-csv" rows="5" class="w-full border border-slate-200 rounded-xl p-3 text-xs font-mono">${sampleCSV}</textarea>
+            <div class="flex gap-2"><button onclick="importQuestionCSV()" class="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold">Import CSV questions</button><button onclick="downloadQuestionCSVTemplate()" class="px-4 py-2 border rounded-xl text-xs font-semibold">Download CSV template</button></div>
+          </div>
+        </section>`);
+      window.qbCourseChanged();
     }
+
+    window.qbCourseChanged = () => {
+      const course = appState.courses.find(c => c.id === document.getElementById('qb-course')?.value);
+      const subjectEl = document.getElementById('qb-subject');
+      if (!subjectEl) return;
+      subjectEl.innerHTML = toArray(course?.subjects).map(sub => `<option value="${escapeHtml(sub.id)}">${escapeHtml(sub.name)}</option>`).join('');
+      window.qbSubjectChanged();
+    };
+    window.qbSubjectChanged = () => {
+      const course = appState.courses.find(c => c.id === document.getElementById('qb-course')?.value);
+      const subject = toArray(course?.subjects).find(x => x.id === document.getElementById('qb-subject')?.value);
+      const topicEl = document.getElementById('qb-topic');
+      if (!topicEl) return;
+      topicEl.innerHTML = toArray(subject?.topics).map(topic => {
+        const id = topic.id || topic.topicId || topic.name;
+        return `<option value="${escapeHtml(id)}" data-name="${escapeHtml(topic.name)}">${escapeHtml(topic.name)}</option>`;
+      }).join('');
+    };
+    window.saveSingleCBTQuestion = async () => {
+      if (!requireAdmin("create CBT questions")) return;
+      const course = appState.courses.find(c => c.id === document.getElementById('qb-course')?.value);
+      const subject = toArray(course?.subjects).find(x => x.id === document.getElementById('qb-subject')?.value);
+      const topicEl = document.getElementById('qb-topic');
+      const topic = toArray(subject?.topics).find(x => (x.id || x.topicId || x.name) === topicEl?.value);
+      const question = document.getElementById('qb-question')?.value.trim();
+      const options = ['A','B','C','D'].map(k => document.getElementById('qb-opt-'+k)?.value.trim() || '');
+      if (!course || !subject || !topic || !question || options.some(x => !x)) { showToast('Select a course, subject, topic and fill the question plus all four options.', 'warning'); return; }
+      const q = { id: uid(), courseId: course.id, subjectId: subject.id, topicId: topic.id || topic.topicId || topic.name,
+        courseName: course.name, subjectName: subject.name, topicName: topic.name, question, options,
+        correctAnswer: Number(document.getElementById('qb-correct').value), timeSeconds: Math.max(5, Number(document.getElementById('qb-time').value)||60),
+        explanation: document.getElementById('qb-explanation').value.trim(), createdBy: currentUser?.uid || 'admin', createdAt: new Date().toISOString() };
+      appState.questionBank.push(q);
+      if (db && currentUser) await set(ref(db, `studyflow/questionBank/${q.id}`), q);
+      showToast('Topic CBT question saved.', 'success'); renderCurrentTab();
+    };
+    window.downloadQuestionCSVTemplate = () => {
+      const csv = `courseId,subjectId,topicId,courseName,subjectName,topicName,question,A,B,C,D,correctAnswer,timeSeconds,explanation\n`;
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='studyflow-topic-cbt-template.csv'; a.click(); URL.revokeObjectURL(url);
+    };
     window.importQuestionCSV = async () => {
-      const raw=document.getElementById('mcq-csv')?.value.trim(); if(!raw){showToast('Paste CSV rows first.','warning');return;}
-      const lines=raw.split(/\r?\n/).filter(Boolean); const headers=lines.shift().split(',').map(x=>x.trim());
-      const get=(row,key)=>row[headers.indexOf(key)]||'';
-      const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){out.push(cur.trim());cur='';}else cur+=c;}out.push(cur.trim());return out;};
-      let added=0; for(const line of lines){const r=parseLine(line);const q={id:uid(),courseId:get(r,'courseId'),subject:get(r,'subject'),topic:get(r,'topic'),question:get(r,'question'),options:['A','B','C','D'].map(k=>get(r,k)),correctAnswer:({A:0,B:1,C:2,D:3}[get(r,'correctAnswer').toUpperCase()] ?? Number(get(r,'correctAnswer'))),timeSeconds:Number(get(r,'timeSeconds'))||60}; if(q.question&&q.options.some(Boolean)&&Number.isInteger(q.correctAnswer)&&q.correctAnswer>=0&&q.correctAnswer<=3){appState.questionBank.push(q);added++;if(db&&currentUser)await set(ref(db,`studyflow/questionBank/${q.id}`),q);}}
-      showToast(`${added} MCQ question(s) imported.`,added?'success':'warning'); renderCurrentTab();
+      if (!requireAdmin("import CBT questions")) return;
+      const raw = document.getElementById('mcq-csv')?.value.trim();
+      if (!raw) { showToast('Paste CSV rows first.', 'warning'); return; }
+      const parseCSV = text => {
+        const rows=[]; let row=[], field='', quoted=false;
+        for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1]; if(c==='"'&&quoted&&n==='"'){field+='"';i++;} else if(c==='"'){quoted=!quoted;} else if(c===','&&!quoted){row.push(field);field='';} else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(field);if(row.some(v=>v.trim()))rows.push(row);row=[];field='';} else field+=c;}
+        row.push(field);if(row.some(v=>v.trim()))rows.push(row);return rows;
+      };
+      const rows=parseCSV(raw); const headers=(rows.shift()||[]).map(x=>x.trim());
+      const idx=k=>headers.indexOf(k); const val=(r,k)=>idx(k)>=0?(r[idx(k)]||'').trim():'';
+      let added=0, rejected=0;
+      for(const r of rows){
+        const course=appState.courses.find(c=>c.id===val(r,'courseId'));
+        const subject=toArray(course?.subjects).find(x=>x.id===val(r,'subjectId'));
+        const topic=toArray(subject?.topics).find(x=>(x.id||x.topicId||x.name)===val(r,'topicId') || x.name===val(r,'topicName'));
+        const letter=val(r,'correctAnswer').toUpperCase();
+        const answer=({A:0,B:1,C:2,D:3}[letter] ?? Number(letter));
+        const options=['A','B','C','D'].map(k=>val(r,k));
+        const question=val(r,'question');
+        if(!course||!subject||!topic||!question||options.some(x=>!x)||!Number.isInteger(answer)||answer<0||answer>3){rejected++;continue;}
+        const q={id:uid(),courseId:course.id,subjectId:subject.id,topicId:topic.id||topic.topicId||topic.name,
+          courseName:course.name,subjectName:subject.name,topicName:topic.name,question,options,correctAnswer:answer,
+          timeSeconds:Math.max(5,Number(val(r,'timeSeconds'))||60),explanation:val(r,'explanation'),
+          createdBy:currentUser?.uid||'admin',createdAt:new Date().toISOString()};
+        appState.questionBank.push(q); added++;
+        if(db&&currentUser) await set(ref(db,`studyflow/questionBank/${q.id}`),q);
+      }
+      showToast(`${added} question(s) imported${rejected?`; ${rejected} invalid or unmatched row(s) skipped`:''}.`,added?'success':'warning');
+      renderCurrentTab();
     };
 
     // =========================================================================
