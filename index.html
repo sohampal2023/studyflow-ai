@@ -1650,6 +1650,7 @@
       plannedMinutes: 25,
       courseId: '',
       subjectId: '',
+      selectedTaskId: '',
       topic: '',
       studyMethod: 'Concept Reading',
       notes: '',
@@ -2633,16 +2634,17 @@
 
     window.startFocusSession = () => {
       if (timerState.active) return;
-      const crsSel = document.getElementById('focus-course-select')?.value || timerState.courseId;
-      const subSel = document.getElementById('focus-subject-select')?.value || timerState.subjectId;
-      const topicSel = document.getElementById('focus-topic-select')?.value || '';
-      const customTopic = document.getElementById('focus-topic-custom')?.value.trim() || '';
-      const methodSel = document.getElementById('focus-method-select')?.value || 'Concept Reading';
-
-      timerState.courseId = crsSel;
-      timerState.subjectId = subSel;
-      timerState.studyMethod = methodSel;
-      timerState.topic = topicSel === '__OTHER__' ? (customTopic || 'Focused Study') : (topicSel || 'Focused Study');
+      const taskId = document.getElementById('focus-task-select')?.value || timerState.selectedTaskId;
+      const selectedTask = getCourseTasks().find(t => t.id === taskId && t.scheduledDate === TODAY);
+      if (!selectedTask) {
+        showToast("Add or schedule a task for today before starting a study session.", "warning");
+        return;
+      }
+      timerState.selectedTaskId = selectedTask.id;
+      timerState.courseId = selectedTask.courseId || getPrimaryActiveCourse().id;
+      timerState.subjectId = selectedTask.subjectId || '__OTHER__';
+      timerState.studyMethod = selectedTask.studyMethod || selectedTask.taskType || 'Concept Reading';
+      timerState.topic = selectedTask.title || 'Focused Study';
       timerState.notes = document.getElementById('focus-notes')?.value || '';
       timerState.active = true;
       timerState.paused = false;
@@ -2796,21 +2798,23 @@
     };
 
     function renderFocus() {
-      const enrolledCourses = getEnrolledCourses();
-      if (!timerState.courseId || !enrolledCourses.some(c => c.id === timerState.courseId)) {
-        timerState.courseId = getPrimaryActiveCourse().id;
+      // The focus-session selector mirrors the current day's To-Do list across all enrolled courses.
+      const focusTasks = getCourseTasks()
+        .filter(t => t.scheduledDate === TODAY)
+        .sort((a, b) => Number(a.completed) - Number(b.completed) ||
+          String(a.startTime || '').localeCompare(String(b.startTime || '')) ||
+          String(a.title || '').localeCompare(String(b.title || '')));
+      let selectedFocusTask = focusTasks.find(t => t.id === timerState.selectedTaskId) || focusTasks[0] || null;
+      if (selectedFocusTask) {
+        timerState.selectedTaskId = selectedFocusTask.id;
+        timerState.courseId = selectedFocusTask.courseId || getPrimaryActiveCourse().id;
+        timerState.subjectId = selectedFocusTask.subjectId || '__OTHER__';
+        timerState.topic = selectedFocusTask.title || 'Focused Study';
+        timerState.studyMethod = selectedFocusTask.studyMethod || selectedFocusTask.taskType || 'Concept Reading';
+      } else {
+        timerState.selectedTaskId = '';
+        timerState.topic = '';
       }
-      const focusCourse = getCourseById(timerState.courseId);
-      const courseSubjects = toArray(focusCourse.subjects);
-      if (!courseSubjects.some(s => s.id === timerState.subjectId) && timerState.subjectId !== '__OTHER__') {
-        timerState.subjectId = courseSubjects[0]?.id || '__OTHER__';
-      }
-
-      const activeSubObj = courseSubjects.find(s => s.id === timerState.subjectId);
-      const subTopics = toArray(activeSubObj?.topics).map(t => t.name);
-      const focusTasks = getCourseTasks().filter(t => !t.completed && t.courseId === timerState.courseId);
-      const focusPresets = [...new Set(focusTasks.map(t => t.title))];
-      const currentTopicIsCustom = timerState.topic && !focusPresets.includes(timerState.topic);
       const courseSessions = getCourseSessions();
 
       const main = document.getElementById('main-view');
@@ -2870,33 +2874,13 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="grid grid-cols-1 gap-3 text-xs">
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Enrolled Course</label>
-                <select id="focus-course-select" onchange="onFocusCourseDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-bold">
-                  ${enrolledCourses.map(c => `<option value="${c.id}" ${timerState.courseId === c.id ? 'selected' : ''}>${c.name} (${c.code})</option>`).join('')}
+                <label class="block font-semibold text-slate-700 mb-1">Today's To-Do List</label>
+                <select id="focus-task-select" onchange="onFocusTaskDropdownChange(this.value)" ${timerState.active || !focusTasks.length ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
+                  ${focusTasks.length ? focusTasks.map(t => `<option value="${escapeHtml(t.id)}" ${timerState.selectedTaskId === t.id ? 'selected' : ''}>${escapeHtml(t.title || 'Untitled task')}${t.completed ? ' — Completed' : ''}${t.startTime ? ` · ${escapeHtml(t.startTime)}` : ''}</option>`).join('') : '<option value="">No tasks scheduled for today</option>'}
                 </select>
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Subject</label>
-                <select id="focus-subject-select" onchange="onFocusSubjectDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
-                  ${courseSubjects.map(s => `<option value="${s.id}" ${timerState.subjectId === s.id ? 'selected' : ''}>${s.name} (${s.code})</option>`).join('')}
-                  <option value="__OTHER__" ${timerState.subjectId === '__OTHER__' ? 'selected' : ''}>Other (General Study)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Study Method</label>
-                <select id="focus-method-select" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
-                  ${STUDY_METHODS.map(m => `<option value="${m}" ${timerState.studyMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
-                </select>
-              </div>
-              <div class="sm:col-span-3">
-                <label class="block font-semibold text-slate-700 mb-1">Topic / Chapter (Dropdown or Custom)</label>
-                <select id="focus-topic-select" onchange="onFocusTopicDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
-                  ${focusTasks.length ? `<optgroup label="Pending To-Do Tasks">${focusTasks.map(t => `<option value="${t.title}" ${timerState.topic === t.title ? 'selected' : ''}>${t.title}</option>`).join('')}</optgroup>` : '<option value="">No pending tasks in To-Do</option>'}
-                  <option value="__OTHER__" ${currentTopicIsCustom ? 'selected' : ''}>Other (Type custom topic...)</option>
-                </select>
-                <input type="text" id="focus-topic-custom" value="${currentTopicIsCustom ? timerState.topic : ''}" ${timerState.active ? 'disabled' : ''} placeholder="Type custom topic..." class="${currentTopicIsCustom ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
+                <p class="text-[11px] text-slate-500 mt-1">Only tasks scheduled for today appear here, across all your enrolled courses.</p>
               </div>
               <div class="sm:col-span-3">
                 <label class="block font-semibold text-slate-700 mb-1">Session Notes (Optional)</label>
@@ -2958,28 +2942,16 @@
       `;
     }
 
-    window.onFocusCourseDropdownChange = (val) => {
-      timerState.courseId = val;
-      const subs = toArray(getCourseById(val).subjects);
-      timerState.subjectId = subs[0]?.id || '__OTHER__';
-      timerState.topic = toArray(subs[0]?.topics)[0]?.name || STANDARD_TASK_TEMPLATES[0];
+    window.onFocusTaskDropdownChange = (taskId) => {
+      const task = getCourseTasks().find(t => t.id === taskId && t.scheduledDate === TODAY);
+      if (!task) return;
+      timerState.selectedTaskId = task.id;
+      timerState.courseId = task.courseId || getPrimaryActiveCourse().id;
+      timerState.subjectId = task.subjectId || '__OTHER__';
+      timerState.topic = task.title || 'Focused Study';
+      timerState.studyMethod = task.studyMethod || task.taskType || 'Concept Reading';
       renderFocus();
       lucide.createIcons();
-    };
-
-    window.onFocusSubjectDropdownChange = (val) => {
-      timerState.subjectId = val;
-      const sub = getSubject(val);
-      const firstTopic = toArray(sub?.topics)[0];
-      timerState.topic = firstTopic ? firstTopic.name : STANDARD_TASK_TEMPLATES[0];
-      renderFocus();
-      lucide.createIcons();
-    };
-
-    window.onFocusTopicDropdownChange = (val) => {
-      const inp = document.getElementById('focus-topic-custom');
-      if (inp) inp.classList.toggle('hidden', val !== '__OTHER__');
-      if (val !== '__OTHER__') timerState.topic = val;
     };
 
     // =========================================================================
