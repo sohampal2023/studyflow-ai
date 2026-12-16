@@ -3181,10 +3181,22 @@
       const missed = getCourseTasks()
         .filter(t => enrolledIds.includes(t.courseId) && !t.completed && t.scheduledDate < TODAY)
         .sort((a, b) => String(a.scheduledDate).localeCompare(String(b.scheduledDate)));
-      const subjects = courseList.flatMap(course => toArray(course.subjects).map(subject => ({
-        ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
-        progress: computeSubjectAutoProgress(subject).pct
-      }))).sort((a, b) => a.progress - b.progress);
+      // Keep each enrolled course in its own subject queue. Rotate by course
+      // first so a course with many subjects cannot crowd out another enrolment.
+      const subjectQueues = courseList.map(course => ({
+        course,
+        subjects: toArray(course.subjects).map(subject => ({
+          ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
+          progress: computeSubjectAutoProgress(subject).pct
+        })).sort((a, b) => a.progress - b.progress),
+        cursor: 0
+      })).filter(group => group.subjects.length > 0);
+      const nextSubjectForCourse = group => {
+        if (!group) return null;
+        const subject = group.subjects[group.cursor % group.subjects.length];
+        group.cursor += 1;
+        return subject;
+      };
       const blocks = [];
       const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
       const addBlock = (day, startMins, duration, subject, topic, type) => {
@@ -3204,12 +3216,17 @@
       for (let d = 1; d <= numDays; d++) {
         const actualDate = addDays(TODAY, d - 1);
         const weekday = new Date(actualDate + 'T12:00:00').getDay();
-        const first = subjects.length ? subjects[(d - 1) % subjects.length] : null;
-        const second = subjects.length ? subjects[d % subjects.length] : first;
+        const courseGroupIndex = subjectQueues.length ? (d - 1) % subjectQueues.length : 0;
+        const firstGroup = subjectQueues[courseGroupIndex];
+        const secondGroup = subjectQueues.length > 1
+          ? subjectQueues[(courseGroupIndex + 1) % subjectQueues.length]
+          : firstGroup;
+        const first = nextSubjectForCourse(firstGroup);
+        const second = hours > 1 ? nextSubjectForCourse(secondGroup) : first;
 
         if (weekday === 0) {
           const backlogTask = missed.length ? missed[(d - 1) % missed.length] : null;
-          const backlogCourse = courseList.find(c => c.id === backlogTask?.courseId) || first;
+          const backlogCourse = courseList.find(c => c.id === backlogTask?.courseId) || first || courseList[courseGroupIndex];
           addBlock(d, 9 * 60, hours, backlogCourse,
             backlogTask ? `Backlog: ${backlogTask.title}` : 'Backlog clearance & cumulative revision',
             'Backlog');
