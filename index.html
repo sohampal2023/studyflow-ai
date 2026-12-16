@@ -421,7 +421,7 @@
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
   <!-- Active Distraction Warning Banner -->
   <div id="distraction-banner" class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white px-4 py-3 shadow-lg flex items-center justify-between gap-4">
@@ -857,6 +857,8 @@
         },
         courses,
         tasks: [],
+        submissions: [],
+        questionBank: [],
         sessions: [],
         mockTests: [],
         mockMarks: {},
@@ -1248,8 +1250,8 @@
           subjectId: matchedSub ? matchedSub.id : '__OTHER__',
           customSubjectName: matchedSub ? '' : (b.subject || course.name),
           studyMethod: b.type || 'Deep Study',
-          category: b.type === 'Revision' ? 'Revision' : 'Study',
-          priority: 'High',
+          category: b.type === 'Revision' ? 'Revision' : b.type === 'Backlog' ? 'Backlog' : 'Study',
+          priority: b.type === 'Backlog' ? 'High' : 'Medium',
           scheduledDate: schedDate,
           deadline: schedDate,
           reminder: '',
@@ -1566,7 +1568,7 @@
 
       if (isAdmin) {
         if (currentTab === 'admin-courses') renderAdminCourses();
-        else if (currentTab === 'admin-assign') renderAdminAssign();
+        else if (currentTab === 'admin-assign') { renderAdminAssign(); renderQuestionBankPanel(); }
         else if (currentTab === 'admin-discipline') renderAdminDiscipline();
         else renderAdminMonitor();
       } else {
@@ -2152,6 +2154,7 @@
                         ${sourceBadge}
                         <span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${prioBadge}">${t.priority}</span>
                         <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-blue-50 text-blue-700">${t.studyMethod || t.category}</span>
+                        ${t.completionStatus ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md ${t.completionStatus.includes('Partial')?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800'}">${t.completionStatus}</span>` : ''}
                         ${isMissed ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-red-100 text-red-700">Missed / Overdue</span>` : ''}
                         ${isCompletedLate ? `<span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800">Completed Late (${t.completedAt})</span>` : ''}
                       </div>
@@ -2208,11 +2211,58 @@
     window.toggleTaskComplete = async (taskId) => {
       const task = appState.tasks.find(t => t.id === taskId);
       if (!task) return;
-      task.completed = !task.completed;
-      task.completedAt = task.completed ? TODAY : null;
-      await saveTaskItemToRTDB(task);
-      showToast(task.completed ? `Marked "${task.title}" completed on ${TODAY}.` : `Task unmarked as incomplete.`, task.completed ? 'success' : 'info');
-      renderCurrentTab();
+      if (task.completed) {
+        task.completed = false; task.completedAt = null;
+        await saveTaskItemToRTDB(task); renderCurrentTab(); return;
+      }
+      openSubmissionModal(taskId);
+    };
+
+    function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function openSubmissionModal(taskId) {
+      const task = appState.tasks.find(t => t.id === taskId); if (!task) return;
+      openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Submit learning evidence</h3><p class="text-xs text-slate-500 mt-1">${task.title} · ${task.customSubjectName || getSubject(task.subjectId)?.name || 'Subject'}</p></div>
+        <form onsubmit="saveLearningSubmission(event,'${taskId}')" class="space-y-3 text-xs">
+          <div><label class="block font-semibold mb-1">Upload notes / learning material</label><input id="submission-file" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.jpg,.jpeg,.png,.mp4,.webm" class="w-full border border-slate-200 rounded-xl p-2" /><p class="text-[11px] text-slate-400 mt-1">PDF, PPT, document, image or video. This preview stores file details; connect secure cloud storage for actual file uploads.</p></div>
+          <div><label class="block font-semibold mb-1">YouTube video URL (optional)</label><input id="submission-youtube" type="url" placeholder="https://youtube.com/..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">Short reflection (optional)</label><textarea id="submission-reflection" rows="2" placeholder="What did you learn?" class="w-full px-3 py-2 border border-slate-200 rounded-xl"></textarea></div>
+          <div id="submission-duplicate" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800">A submission with the same file details or video link already exists for this topic. You can still submit again if this is a revised version.</div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Cancel</button><button class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold">Submit & Continue to MCQ</button></div>
+        </form></div>`);
+    }
+    function nextStudyDate(base, offset=1) {
+      let d=addDays(base,offset); while(new Date(d+'T12:00:00').getDay()===0) d=addDays(d,1); return d;
+    }
+    async function scheduleAdaptiveFollowups(task) {
+      const exists=appState.tasks.some(t=>t.courseId===task.courseId && t.topicParentId===task.id && t.category==='Revision');
+      if(!exists){const revision={id:uid(),courseId:task.courseId,subjectId:task.subjectId,customSubjectName:task.customSubjectName||'',title:`Spaced revision: ${task.title}`,description:'Auto-scheduled active recall and spaced revision.',studyMethod:'Revision & Notes',category:'Revision',priority:'High',scheduledDate:nextStudyDate(TODAY,2),deadline:nextStudyDate(TODAY,2),recurring:'None',source:'AI Adaptive Revision',completed:false,completedAt:null,topicParentId:task.id};appState.tasks.push(revision);await saveTaskItemToRTDB(revision);}
+      const core=appState.tasks.filter(t=>t.courseId===task.courseId && !['Revision','Backlog','Exam','Mock Test'].includes(t.category));
+      if(core.length && core.every(t=>t.completed)){const already=appState.tasks.some(t=>t.courseId===task.courseId && t.category==='Mock Test' && !t.completed);if(!already){const mock={id:uid(),courseId:task.courseId,subjectId:task.subjectId,title:'Cumulative Mock Test — All completed topics',description:'Auto-scheduled cumulative assessment covering completed topics.',studyMethod:'Practice Questions',category:'Mock Test',priority:'High',scheduledDate:nextStudyDate(TODAY,3),deadline:nextStudyDate(TODAY,3),recurring:'None',source:'AI Cumulative Mock',completed:false,completedAt:null};appState.tasks.push(mock);await saveTaskItemToRTDB(mock);}}
+    }
+    async function rescheduleOutstandingTasks(courseId) {
+      let cursor=TODAY; const outstanding=appState.tasks.filter(t=>t.courseId===courseId&&!t.completed&&t.scheduledDate<TODAY).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
+      for(const task of outstanding){cursor=nextStudyDate(cursor,1);task.scheduledDate=cursor;task.deadline=cursor;task.category='Backlog';task.priority='High';task.description=[task.description,'Auto-shuffled forward after missed day.'].filter(Boolean).join(' ');await saveTaskItemToRTDB(task);}
+    }
+
+    window.saveLearningSubmission = async (e, taskId) => {
+      e.preventDefault(); const task = appState.tasks.find(t => t.id === taskId); if (!task) return;
+      const file = document.getElementById('submission-file').files[0]; const video = document.getElementById('submission-youtube').value.trim();
+      if (!file && !video) { showToast('Add a file or YouTube URL before submitting.', 'warning'); return; }
+      const duplicate = appState.submissions.find(x => x.taskId === taskId && ((file && x.fileName === file.name && x.fileSize === file.size) || (video && x.youtubeUrl === video)));
+      if (duplicate && !confirm('This looks like a previously submitted item. Submit it again as a revision?')) return;
+      const submission = { id: uid(), taskId, courseId: task.courseId, subjectId: task.subjectId, topic: task.title, fileName: file?.name || '', fileSize: file?.size || 0, fileType: file?.type || '', youtubeUrl: video, reflection: document.getElementById('submission-reflection').value.trim(), submittedAt: new Date().toISOString(), status: 'Submitted' };
+      appState.submissions.unshift(submission); if (currentUser && db) await set(ref(db, `studyflow/users/${currentUser.uid}/submissions/${submission.id}`), submission);
+      closeCustomModal(); startTopicQuiz(task, submission);
+    };
+    function startTopicQuiz(task, submission) {
+      const subject = task.customSubjectName || getSubject(task.subjectId)?.name || '';
+      const qs = toArray(appState.questionBank).filter(q => (!q.courseId || q.courseId === task.courseId) && (!q.subject || q.subject.toLowerCase() === subject.toLowerCase()) && (!q.topic || q.topic.toLowerCase() === task.title.toLowerCase()));
+      if (!qs.length) { task.completed = true; task.completedAt = TODAY; task.completionStatus = 'Evidence Submitted — Quiz Pending'; task.submissionId = submission.id; saveTaskItemToRTDB(task); showToast('Evidence saved. No matching MCQ bank found yet; task marked evidence-submitted.', 'info'); renderCurrentTab(); return; }
+      let index = 0, answers = [], started = Date.now(), questionTimer = null, tabViolation = false;
+      const renderQ = () => { const q = qs[index]; if(questionTimer) clearInterval(questionTimer); openCustomModal(`<div class="space-y-4"><div class="flex justify-between text-xs"><strong>CBT · ${escapeHtml(task.title)}</strong><span>Question ${index+1}/${qs.length} · <b id="cbt-time-left">${Number(q.timeSeconds)||60}s</b></span></div><div class="h-1.5 bg-slate-100 rounded-full"><div class="h-1.5 bg-blue-600 rounded-full" style="width:${(index+1)/qs.length*100}%"></div></div><p class="text-sm font-semibold">${escapeHtml(q.question)}</p><div class="space-y-2">${q.options.map((o,i)=>`<label class="flex gap-2 p-3 border rounded-xl cursor-pointer"><input type="radio" name="cbt-answer" value="${i}" ${answers[index]===i?'checked':''}/> ${String.fromCharCode(65+i)}. ${escapeHtml(o)}</label>`).join('')}</div><div class="flex justify-between"><span class="text-[11px] text-slate-400">No tab switching during this attempt</span><button onclick="submitCBTAnswer(${index},'${task.id}','${submission.id}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl">${index===qs.length-1?'Finish test':'Next question'}</button></div></div>`); window.__cbt={qs,index,answers,taskId:task.id,submissionId:submission.id,started}; let remaining=Number(q.timeSeconds)||60; questionTimer=setInterval(()=>{remaining--;const el=document.getElementById('cbt-time-left');if(el)el.textContent=remaining+'s';if(remaining<=0){clearInterval(questionTimer);if(!answers[index] && answers[index]!==0) answers[index]=-1; if(index<qs.length-1){index++;renderQ();}else finishCBT();}},1000); };
+      window.submitCBTAnswer = (idx) => { const selected=document.querySelector('input[name="cbt-answer"]:checked'); if(!selected){showToast('Select an answer to continue.','warning');return;} answers[idx]=Number(selected.value); if(idx<qs.length-1){index++;renderQ();}else window.finishCBT(); };
+      window.finishCBT = () => { if(questionTimer)clearInterval(questionTimer); if(window.__cbtCleanup)window.__cbtCleanup(); const state=window.__cbt; const correct=state.qs.reduce((n,q,i)=>n+(state.answers[i]===Number(q.correctAnswer)),0); const pct=Math.round(correct/state.qs.length*100); const t=appState.tasks.find(x=>x.id===state.taskId); t.completed=pct>=70&&!tabViolation; t.completedAt=t.completed?TODAY:null; t.completionStatus=pct>=70&&!tabViolation?'Passed': 'Partial Done'; t.quizScore=pct; t.submissionId=state.submissionId; if(tabViolation){t.completionStatus='Partial Done — tab switch detected';} saveTaskItemToRTDB(t); if(t.completed) scheduleAdaptiveFollowups(t); const sub=appState.submissions.find(x=>x.id===state.submissionId); if(sub){sub.score=pct;sub.status=pct>=70&&!tabViolation?'Passed':'Partial Done';} if(currentUser&&db&&sub) set(ref(db,`studyflow/users/${currentUser.uid}/submissions/${sub.id}`),sub); closeCustomModal(); showToast(`CBT score: ${pct}%. ${pct>=70&&!tabViolation?'Topic passed.':'Partial done—added to backlog.'}`,pct>=70&&!tabViolation?'success':'warning'); renderCurrentTab(); };
+      const visibilityHandler=()=>{ if(document.hidden && window.__cbt){ window.__cbt.tabSwitches=(window.__cbt.tabSwitches||0)+1; tabViolation=true; showToast('Tab switching detected. This attempt will be recorded as partial done.','warning'); } }; document.addEventListener('visibilitychange',visibilityHandler); window.__cbtCleanup=()=>document.removeEventListener('visibilitychange',visibilityHandler); renderQ();
     };
 
     window.deleteTask = async (taskId) => {
@@ -2675,7 +2725,8 @@
 
       const activeSubObj = courseSubjects.find(s => s.id === timerState.subjectId);
       const subTopics = toArray(activeSubObj?.topics).map(t => t.name);
-      const focusPresets = [...subTopics, ...STANDARD_TASK_TEMPLATES];
+      const focusTasks = getCourseTasks().filter(t => !t.completed && t.courseId === timerState.courseId);
+      const focusPresets = [...new Set(focusTasks.map(t => t.title))];
       const currentTopicIsCustom = timerState.topic && !focusPresets.includes(timerState.topic);
       const courseSessions = getCourseSessions();
 
@@ -2759,10 +2810,7 @@
               <div class="sm:col-span-3">
                 <label class="block font-semibold text-slate-700 mb-1">Topic / Chapter (Dropdown or Custom)</label>
                 <select id="focus-topic-select" onchange="onFocusTopicDropdownChange(this.value)" ${timerState.active ? 'disabled' : ''} class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-medium">
-                  ${subTopics.length ? `<optgroup label="Syllabus Topics">${subTopics.map(tp => `<option value="${tp}" ${timerState.topic === tp ? 'selected' : ''}>📘 ${tp}</option>`).join('')}</optgroup>` : ''}
-                  <optgroup label="Study Templates">
-                    ${STANDARD_TASK_TEMPLATES.map(tpl => `<option value="${tpl}" ${timerState.topic === tpl ? 'selected' : ''}>${tpl}</option>`).join('')}
-                  </optgroup>
+                  ${focusTasks.length ? `<optgroup label="Pending To-Do Tasks">${focusTasks.map(t => `<option value="${t.title}" ${timerState.topic === t.title ? 'selected' : ''}>${t.title}</option>`).join('')}</optgroup>` : '<option value="">No pending tasks in To-Do</option>'}
                   <option value="__OTHER__" ${currentTopicIsCustom ? 'selected' : ''}>Other (Type custom topic...)</option>
                 </select>
                 <input type="text" id="focus-topic-custom" value="${currentTopicIsCustom ? timerState.topic : ''}" ${timerState.active ? 'disabled' : ''} placeholder="Type custom topic..." class="${currentTopicIsCustom ? '' : 'hidden'} mt-2 w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-xl" />
@@ -3129,9 +3177,16 @@
       const sortedSubs = [...courseSubjects].sort((a, b) => computeSubjectAutoProgress(a).pct - computeSubjectAutoProgress(b).pct);
       const missed = getCourseTasks().filter(t => t.courseId === course.id && !t.completed && t.scheduledDate < TODAY);
       const blocks = [];
-      const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 5 : 7;
+      const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 7 : 30;
 
       for (let d = 1; d <= numDays; d++) {
+        const actualDate = addDays(TODAY, d - 1);
+        const weekday = new Date(actualDate + 'T12:00:00').getDay();
+        if (weekday === 0) {
+          const backlog = missed.length ? missed[d % missed.length].title : 'Backlog clearance & cumulative revision';
+          blocks.push({ day: `Day ${d}`, time: '09:00 - 12:00', subject: sortedSubs[0]?.name || course.name, topic: `Sunday backlog: ${backlog}`, type: 'Backlog' });
+          continue;
+        }
         const sub1 = sortedSubs[(d - 1) % sortedSubs.length];
         const sub2 = sortedSubs[d % sortedSubs.length];
         const p1 = computeSubjectAutoProgress(sub1);
@@ -3215,6 +3270,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         blocks = generateDeterministicSchedule(course, horizon, dailyHours);
       }
 
+      await rescheduleOutstandingTasks(course.id);
       const newPlan = {
         id: uid(),
         courseId: course.id,
@@ -3223,24 +3279,31 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         title: `${course.code} — AI ${horizon} Plan (${dailyHours}h/day)`,
         horizon,
         createdAt: new Date().toISOString(),
-        status: "Pending Review",
+        status: "AI Published",
         adminFeedback: "",
         submittedAt: Date.now(),
-        timeoutSeconds: course.adminTimeoutSeconds || appState.settings.adminTimeoutSeconds || 45,
+        approvedDate: TODAY,
+        timeoutSeconds: 0,
         blocks,
         auditLog: [
-          { time: new Date().toLocaleTimeString(), event: `Generated ${horizon} adaptive schedule for ${course.name} and submitted to Admin Review Queue.` }
+          { time: new Date().toLocaleTimeString(), event: `AI generated and automatically published ${horizon} adaptive schedule for ${course.name}; no admin approval required.` }
         ]
       };
 
       appState.reviewQueue.unshift(newPlan);
+      appState.courseApprovedPlans[course.id] = appState.courseApprovedPlans[course.id] || {};
+      appState.courseApprovedPlans[course.id][newPlan.id] = newPlan;
+      const generated = buildTasksFromApprovedPlan(newPlan);
+      generated.forEach(t => { if (!appState.tasks.some(x => x.id === t.id)) appState.tasks.push(t); });
       plannerGenerating = false;
 
       if (currentUser && db) {
         await set(ref(db, `studyflow/reviewQueue/${newPlan.id}`), newPlan);
+        await set(ref(db, `studyflow/courseApprovedPlans/${course.id}/${newPlan.id}`), newPlan);
+        for (const task of generated) await set(ref(db, `studyflow/users/${currentUser.uid}/tasks/${task.id}`), task);
       }
 
-      showToast("AI Study Plan submitted! Once Admin approves (or SLA triggers), tasks auto-appear in To-Do Lists.", "success");
+      showToast("AI plan published automatically. Your tasks are ready in To-Do.", "success");
       renderCurrentTab();
     };
 
@@ -3281,12 +3344,10 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
             </div>
             <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
-              ${plannerGenerating ? 'Generating Schedule...' : 'Generate & Submit for Admin Review'}
+              ${plannerGenerating ? 'Generating Schedule...' : 'Generate My Adaptive Plan'}
             </button>
           </div>
-          <p class="text-xs text-slate-500 mt-3">
-            When the Administrator approves a study plan for a course, all scheduled tasks automatically populate into the To-Do Lists of students enrolled in that course.
-          </p>
+          <p class="text-xs text-slate-500 mt-3">Plans publish automatically—no admin approval queue. Sundays are reserved for backlog and revision. Your weekly plan can be edited daily.</p><div class="mt-4 p-4 bg-slate-50 rounded-xl text-xs text-slate-600"><strong>Quick user guide</strong><ol class="list-decimal ml-4 mt-2 space-y-1"><li>Enter available study hours and generate your plan.</li><li>Use To-Do to edit, reschedule or mark a topic done.</li><li>Submit notes, slides, documents or a YouTube link when prompted.</li><li>Complete the topic-linked CBT; 70% or more passes, below 70% becomes backlog.</li><li>Use the Focus Timer and select a task directly from your To-Do list.</li><li>Revision and cumulative mocks should be scheduled after topic completion.</li></ol></div>
         </div>
 
         <div class="space-y-4">
@@ -4816,6 +4877,20 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         await set(ref(db, `studyflow/users/${currentUser.uid}/settings/warningMessage`), appState.settings.warningMessage);
       }
       showToast("Warning message updated.", "success");
+    };
+
+    function renderQuestionBankPanel() {
+      const main = document.getElementById('main-view'); if (!main) return;
+      main.insertAdjacentHTML('beforeend', `<section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><div><h2 class="font-bold text-slate-900">Topic-linked MCQ question bank</h2><p class="text-xs text-slate-500 mt-1">Import CSV rows. Correct answer uses A/B/C/D or 0/1/2/3. Time is seconds per question.</p></div><textarea id="mcq-csv" rows="5" class="w-full border border-slate-200 rounded-xl p-3 text-xs font-mono" placeholder="courseId,subject,topic,question,A,B,C,D,correctAnswer,timeSeconds
+course_btech_ee,Math,Integration,What is integral of 1?,x,1,x²,0,B,45"></textarea><div class="flex gap-2"><button onclick="importQuestionCSV()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold">Import questions</button><span class="text-xs text-slate-500 self-center">${toArray(appState.questionBank).length} questions available</span></div></section>`);
+    }
+    window.importQuestionCSV = async () => {
+      const raw=document.getElementById('mcq-csv')?.value.trim(); if(!raw){showToast('Paste CSV rows first.','warning');return;}
+      const lines=raw.split(/\r?\n/).filter(Boolean); const headers=lines.shift().split(',').map(x=>x.trim());
+      const get=(row,key)=>row[headers.indexOf(key)]||'';
+      const parseLine=line=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){out.push(cur.trim());cur='';}else cur+=c;}out.push(cur.trim());return out;};
+      let added=0; for(const line of lines){const r=parseLine(line);const q={id:uid(),courseId:get(r,'courseId'),subject:get(r,'subject'),topic:get(r,'topic'),question:get(r,'question'),options:['A','B','C','D'].map(k=>get(r,k)),correctAnswer:({A:0,B:1,C:2,D:3}[get(r,'correctAnswer').toUpperCase()] ?? Number(get(r,'correctAnswer'))),timeSeconds:Number(get(r,'timeSeconds'))||60}; if(q.question&&q.options.some(Boolean)&&Number.isInteger(q.correctAnswer)&&q.correctAnswer>=0&&q.correctAnswer<=3){appState.questionBank.push(q);added++;if(db&&currentUser)await set(ref(db,`studyflow/questionBank/${q.id}`),q);}}
+      showToast(`${added} MCQ question(s) imported.`,added?'success':'warning'); renderCurrentTab();
     };
 
     // =========================================================================
