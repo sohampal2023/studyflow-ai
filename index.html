@@ -761,6 +761,8 @@
     let isAdmin = false;
     let currentUser = null;
     let activeListeners = [];
+    let adminStudentsLoadState = 'idle';
+    let adminStudentsLoadError = '';
 
     const STUDENT_TABS = ['dashboard', 'todo', 'focus', 'mocktests', 'planner', 'subjects'];
     const ADMIN_TABS = ['admin-monitor', 'admin-courses', 'admin-assign', 'admin-discipline'];
@@ -1403,10 +1405,20 @@
         showToast('Could not load your plan history. Check Firebase reviewQueue read rules.', 'warning');
       }));
 
-      // 6. Admin-Only All Students Monitor
+      // 6. Admin-Only All Students Monitor. Always expose permission/network errors;
+      // otherwise Firebase can silently leave the Admin table looking empty.
       if (isAdmin) {
+        adminStudentsLoadState = 'loading';
+        adminStudentsLoadError = '';
         activeListeners.push(onValue(ref(db, 'studyflow/users'), (snap) => {
-          appState.allStudentsMap = snap.exists() ? snap.val() : {};
+          appState.allStudentsMap = snap.exists() ? (snap.val() || {}) : {};
+          adminStudentsLoadState = 'loaded';
+          adminStudentsLoadError = '';
+          if (ADMIN_TABS.includes(currentTab)) renderCurrentTab();
+        }, (error) => {
+          adminStudentsLoadState = 'error';
+          adminStudentsLoadError = error?.message || 'Firebase denied access to studyflow/users.';
+          console.error('Admin student list read failed:', error);
           if (ADMIN_TABS.includes(currentTab)) renderCurrentTab();
         }));
       }
@@ -4092,6 +4104,24 @@
     // =========================================================================
     // ADMIN SUB-MODULE A: STUDENT MONITORING & LEADERBOARD
     // =========================================================================
+    window.refreshAdminStudentList = async () => {
+      if (!requireAdmin('refresh the student directory') || !db) return;
+      adminStudentsLoadState = 'loading';
+      adminStudentsLoadError = '';
+      renderCurrentTab();
+      try {
+        const snap = await get(ref(db, 'studyflow/users'));
+        appState.allStudentsMap = snap.exists() ? (snap.val() || {}) : {};
+        adminStudentsLoadState = 'loaded';
+        adminStudentsLoadError = '';
+      } catch (error) {
+        adminStudentsLoadState = 'error';
+        adminStudentsLoadError = error?.message || 'Firebase denied access to studyflow/users.';
+        console.error('Admin student refresh failed:', error);
+      }
+      if (ADMIN_TABS.includes(currentTab)) renderCurrentTab();
+    };
+
     function getAllStudentRows() {
       return Object.entries(appState.allStudentsMap || {})
         .filter(([suid]) => suid !== ADMIN_UID)
@@ -4205,7 +4235,15 @@
               <h2 class="text-sm font-bold text-slate-900">Live Student Performance, Focus & Disciplinary Telemetry</h2>
               <p class="text-xs text-slate-500">Monitor student compliance in real time and assign tasks or issue disciplinary punishments directly.</p>
             </div>
+            <button onclick="refreshAdminStudentList()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold">↻ Refresh students</button>
           </div>
+          ${adminStudentsLoadState === 'error' ? `
+            <div class="mx-5 mt-4 p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs">
+              <strong>Student directory could not be read from Firebase.</strong>
+              <p class="mt-1">${String(adminStudentsLoadError).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p>
+              <p class="mt-2">Check Realtime Database Rules: the signed-in admin UID must be allowed to read <code>studyflow/users</code>. Student accounts must also complete registration and create <code>studyflow/users/{uid}/profile</code>.</p>
+            </div>` : adminStudentsLoadState === 'loading' ? `
+            <p class="mx-5 mt-4 p-3 rounded-xl bg-blue-50 text-blue-700 text-xs">Connecting to Firebase student directory…</p>` : ''}
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold">
@@ -4257,7 +4295,7 @@
                     </tr>
                   `;
                 }).join('') : `
-                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No students have signed in yet. Once students register, their live metrics appear here.</td></tr>
+                  <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">${adminStudentsLoadState === 'loaded' ? 'No student profiles found in studyflow/users. Ask a student to register/sign in once, then refresh this list.' : 'Waiting for Firebase student data…'}</td></tr>
                 `}
               </tbody>
             </table>
