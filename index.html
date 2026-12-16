@@ -4478,9 +4478,10 @@ window.deleteStudentMockTest = async (mockId) => {
   const totalMinutes = Math.floor((hours * 60) / slotMinutes) * slotMinutes;
   const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
-  const subjectQueues = courseList.map(course => ({
-    course,
-    subjects: toArray(course.subjects).map(subject => {
+  // Build flat subject pool across all enrolled courses with individual topic cursors
+  const subjectPool = [];
+  for (const course of courseList) {
+    for (const subject of toArray(course.subjects)) {
       const topics = toArray(subject.topics);
       const incomplete = topics.filter(t => !t.completed);
       const relatedTasks = taskSnapshot.filter(t =>
@@ -4490,41 +4491,70 @@ window.deleteStudentMockTest = async (mockId) => {
       const overdueTasks = pendingTasks.filter(t => t.scheduledDate && t.scheduledDate < TODAY);
       const quizScores = relatedTasks.map(t => Number(t.quizScore)).filter(n => Number.isFinite(n) && n >= 0);
       const weakness = quizScores.length ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : 100;
-      return {
-        ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
-        progress: Number(computeSubjectAutoProgress(subject)?.pct || 0),
-        nextTopic: incomplete[0]?.name || subject.name,
-        pendingTopics: incomplete, pendingTaskCount: pendingTasks.length,
-        overdueTaskCount: overdueTasks.length, weakness
-      };
-    }).filter(subject => subject.pendingTopics.length || subject.progress < 100 || subject.pendingTaskCount > 0)
-      .sort((a, b) =>
-        b.overdueTaskCount - a.overdueTaskCount ||
-        b.pendingTaskCount - a.pendingTaskCount ||
-        a.weakness - b.weakness ||
-        a.progress - b.progress
-      ),
-    cursor: 0
-  }));
+      const progress = Number(computeSubjectAutoProgress(subject)?.pct || 0);
 
-  const courseRotation = subjectQueues.map((_, i) => i);
-  let rotationCursor = 0;
-
-  const chooseCourseSubject = () => {
-    if (!subjectQueues.length) return null;
-    for (let tries = 0; tries < subjectQueues.length; tries++) {
-      const idx = courseRotation[rotationCursor++ % courseRotation.length];
-      const group = subjectQueues[idx];
-      if (group.subjects.length) {
-        const subject = group.subjects[group.cursor % group.subjects.length];
-        group.cursor++;
-        return subject;
+      if (incomplete.length || progress < 100 || pendingTasks.length > 0) {
+        subjectPool.push({
+          ...subject,
+          courseId: course.id,
+          courseName: course.name,
+          courseCode: course.code,
+          progress,
+          pendingTopics: incomplete,
+          topicCursor: 0,
+          pendingTaskCount: pendingTasks.length,
+          overdueTaskCount: overdueTasks.length,
+          weakness
+        });
       }
     }
-    const group = subjectQueues[courseRotation[rotationCursor++ % courseRotation.length]];
-    if (!group) return null;
-    const course = group.course;
-    return { courseId: course.id, courseName: course.name, name: 'Cumulative Revision', progress: 100, nextTopic: 'Cumulative Revision' };
+  }
+
+  // Sort weakest / most urgent subjects first
+  subjectPool.sort((a, b) =>
+    b.overdueTaskCount - a.overdueTaskCount ||
+    b.pendingTaskCount - a.pendingTaskCount ||
+    a.weakness - b.weakness ||
+    a.progress - b.progress
+  );
+
+  let subjectCursor = 0;
+
+  const pickNextSubjectAndTopic = (usedSubjectIdsToday) => {
+    if (!subjectPool.length) return null;
+
+    // Prefer a subject not yet used today; if all subjects were used today, rotate normally
+    let chosen = null;
+    for (let i = 0; i < subjectPool.length; i++) {
+      const candidate = subjectPool[(subjectCursor + i) % subjectPool.length];
+      if (!usedSubjectIdsToday.has(candidate.id)) {
+        chosen = candidate;
+        subjectCursor = (subjectCursor + i + 1) % subjectPool.length;
+        break;
+      }
+    }
+    if (!chosen) {
+      chosen = subjectPool[subjectCursor % subjectPool.length];
+      subjectCursor = (subjectCursor + 1) % subjectPool.length;
+    }
+
+    usedSubjectIdsToday.add(chosen.id);
+
+    // Advance to the next topic for this subject (never stuck on index 0)
+    let topicObj = null;
+    if (chosen.pendingTopics.length > 0) {
+      topicObj = chosen.pendingTopics[chosen.topicCursor % chosen.pendingTopics.length];
+      chosen.topicCursor++;
+    }
+
+    return {
+      courseId: chosen.courseId,
+      courseName: chosen.courseName,
+      subjectId: chosen.id,
+      subjectName: chosen.name,
+      topicId: topicObj ? (topicObj.id || topicObj.topicId || topicObj.name) : '',
+      topicName: topicObj ? topicObj.name : `${chosen.name} — Practice & PYQs`
+    };
   };
 
   for (let d = 1; d <= numDays; d++) {
@@ -4535,46 +4565,54 @@ window.deleteStudentMockTest = async (mockId) => {
     let remaining = totalMinutes;
     let clock = 9 * 60;
     let blockIndex = 0;
+    const usedSubjectIdsToday = new Set();
     const enrolledIds = new Set(courseList.map(c => String(c.id)));
     const dueMock = toArray(mockTests).find(m =>
       enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
     );
 
     while (remaining >= slotMinutes) {
-      let subject = chooseCourseSubject();
       let type = 'Study';
-      let topic = subject?.nextTopic || 'Core syllabus and practice';
+      let item = null;
 
       if (dueMock && blockIndex === 0) {
         const owner = courseList.find(c => String(c.id) === String(dueMock.courseId));
         const mockSubject = toArray(owner?.subjects).find(s => String(s.id) === String(dueMock.subjectId));
-        subject = {
-          courseId: owner?.id, courseName: owner?.name,
-          name: mockSubject?.name || 'Full Syllabus',
-          nextTopic: dueMock.name || 'Scheduled Mock Test'
+        item = {
+          courseId: owner?.id,
+          courseName: owner?.name,
+          subjectId: mockSubject?.id || '__OTHER__',
+          subjectName: mockSubject?.name || 'Full Syllabus',
+          topicId: '',
+          topicName: dueMock.name || 'Scheduled Mock Test'
         };
         type = 'Mock Test';
-        topic = dueMock.name || 'Scheduled Mock Test';
-      } else if (blockIndex > 0 && blockIndex % 3 === 2) {
-        type = 'Revision';
-        topic = 'Active recall, PYQs and spaced revision';
+      } else {
+        item = pickNextSubjectAndTopic(usedSubjectIdsToday);
+        if (item && blockIndex > 0 && blockIndex % 3 === 2) {
+          type = 'Revision';
+          item = { ...item, topicName: `Revision & PYQs: ${item.topicName}` };
+        }
       }
 
-      if (!subject && courseList.length) {
-        const c = courseList[blockIndex % courseList.length];
-        subject = { courseId: c.id, courseName: c.name, name: 'General Study', nextTopic: 'General syllabus study' };
-      }
-      if (!subject) break;
+      if (!item) break;
 
       const duration = Math.min(slotMinutes, remaining);
       blocks.push({
-        day: `Day ${d}`, scheduledDate: date,
+        day: `Day ${d}`,
+        scheduledDate: date,
         time: `${toClock(clock)} - ${toClock(clock + duration)}`,
-        startTime: toClock(clock), endTime: toClock(clock + duration),
-        subject: subject.name || 'General Study', topic, type,
-        courseId: subject.courseId, courseName: subject.courseName,
+        startTime: toClock(clock),
+        endTime: toClock(clock + duration),
+        subject: item.subjectName || 'General Study',
+        topic: item.topicName,
+        topicId: item.topicId || '',
+        type,
+        courseId: item.courseId,
+        courseName: item.courseName,
         durationHours: duration / 60
       });
+
       clock += duration;
       remaining -= duration;
       blockIndex++;
