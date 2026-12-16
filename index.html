@@ -2338,7 +2338,7 @@
       appState.submissions.unshift(submission); if (currentUser && db) await set(ref(db, `studyflow/users/${currentUser.uid}/submissions/${submission.id}`), submission);
       closeCustomModal(); startTopicQuiz(task, submission);
     };
-    function startTopicQuiz(task, submission) {
+    async function startTopicQuiz(task, submission) {
       const subject = task.customSubjectName || getSubject(task.subjectId)?.name || '';
       const course = getCourseById(task.courseId);
       const subjectObj = task.subjectId === '__OTHER__' ? null : getSubject(task.subjectId);
