@@ -3175,57 +3175,79 @@
     // =========================================================================
     function generateDeterministicSchedule(course, horizon, dailyHours) {
       const courseSubjects = toArray(course.subjects);
-      if (!courseSubjects.length) {
-        return [{ day: "Day 1", time: "09:00 - 11:00", subject: course.name, topic: "Core Curriculum Review & Concept Notes", type: "Study" }];
-      }
-      const sortedSubs = [...courseSubjects].sort((a, b) => computeSubjectAutoProgress(a).pct - computeSubjectAutoProgress(b).pct);
-      const missed = getCourseTasks().filter(t => t.courseId === course.id && !t.completed && t.scheduledDate < TODAY);
-      const blocks = [];
+      const hours = Math.min(14, Math.max(1, Number(dailyHours) || 1));
       const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 7 : 30;
+      const missed = getCourseTasks()
+        .filter(t => t.courseId === course.id && !t.completed && t.scheduledDate < TODAY)
+        .sort((a, b) => String(a.scheduledDate).localeCompare(String(b.scheduledDate)));
+      const sortedSubs = [...courseSubjects].sort(
+        (a, b) => computeSubjectAutoProgress(a).pct - computeSubjectAutoProgress(b).pct
+      );
+      const blocks = [];
+      const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+      const addBlock = (day, startMins, duration, subject, topic, type) => {
+        if (duration <= 0) return;
+        const endMins = startMins + Math.round(duration * 60);
+        blocks.push({
+          day: `Day ${day}`,
+          time: `${toClock(startMins)} - ${toClock(endMins)}`,
+          subject: subject || course.name,
+          topic,
+          type,
+          durationHours: Math.round(duration * 100) / 100
+        });
+      };
 
       for (let d = 1; d <= numDays; d++) {
         const actualDate = addDays(TODAY, d - 1);
         const weekday = new Date(actualDate + 'T12:00:00').getDay();
+        const sub1 = sortedSubs.length ? sortedSubs[(d - 1) % sortedSubs.length] : null;
+        const sub2 = sortedSubs.length ? sortedSubs[d % sortedSubs.length] : sub1;
+        const progress = sub1 ? computeSubjectAutoProgress(sub1) : { pct: 0 };
+        const nextTopic = sub1
+          ? (toArray(sub1.topics).find(t => !t.completed)?.name || `Core Syllabus (${progress.pct}% auto-done)`)
+          : 'Core Curriculum Review & Concept Notes';
+
+        // Every day, including Sunday backlog day, is capped at the student's
+        // entered availability. Short days produce one short session, not the
+        // old fixed two-hour study block plus optional 90-minute revision.
         if (weekday === 0) {
-          const backlog = missed.length ? missed[d % missed.length].title : 'Backlog clearance & cumulative revision';
-          blocks.push({ day: `Day ${d}`, time: '09:00 - 12:00', subject: sortedSubs[0]?.name || course.name, topic: `Sunday backlog: ${backlog}`, type: 'Backlog' });
+          const backlogTask = missed.length ? missed[(d - 1) % missed.length] : null;
+          addBlock(d, 9 * 60, hours, sub1?.name || course.name,
+            backlogTask ? `Sunday backlog: ${backlogTask.title}` : 'Sunday backlog clearance & cumulative revision',
+            'Backlog');
           continue;
         }
-        const sub1 = sortedSubs[(d - 1) % sortedSubs.length];
-        const sub2 = sortedSubs[d % sortedSubs.length];
-        const p1 = computeSubjectAutoProgress(sub1);
-        const nextTopic1 = toArray(sub1.topics).find(t => !t.completed)?.name || `Core Syllabus (${p1.pct}% auto-done)`;
-        blocks.push({
-          day: `Day ${d}`,
-          time: "09:00 - 11:00",
-          subject: sub1.name,
-          topic: d === 1 && missed.length ? `Catch-up: ${missed[0].title}` : nextTopic1,
-          type: "Study"
-        });
-        if (dailyHours >= 4) {
-          blocks.push({
-            day: `Day ${d}`,
-            time: "14:00 - 15:30",
-            subject: sub2.name,
-            topic: "Active Recall, PYQs & Formula Revision",
-            type: "Revision"
-          });
+
+        if (hours <= 1) {
+          addBlock(d, 9 * 60, hours, sub1?.name || course.name, nextTopic, 'Study');
+        } else {
+          const studyHours = Math.round(hours * 0.75 * 2) / 2;
+          const revisionHours = Math.round((hours - studyHours) * 2) / 2;
+          addBlock(d, 9 * 60, studyHours, sub1?.name || course.name, nextTopic, 'Study');
+          if (revisionHours > 0) {
+            const revisionStart = 9 * 60 + Math.round(studyHours * 60) + 30;
+            addBlock(d, revisionStart, revisionHours, sub2?.name || sub1?.name || course.name,
+              'Active Recall, PYQs & Formula Revision', 'Revision');
+          }
         }
       }
       return blocks;
     }
 
     window.generateAIPlan = async () => {
+      // Read all form values BEFORE renderPlanner(): rendering replaces the
+      // input elements and otherwise discards the student's latest hours value.
+      const targetCourseId = document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id;
+      const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
+      const enteredHours = Number(document.getElementById('planner-hours')?.value);
+
       plannerGenerating = true;
       renderPlanner();
       lucide.createIcons();
 
-      const targetCourseId = document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id;
       const course = getCourseById(targetCourseId);
       const courseSubjects = toArray(course.subjects);
-      const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
-      const hoursInput = document.getElementById('planner-hours');
-      const enteredHours = Number(hoursInput?.value);
       const dailyHours = Number.isFinite(enteredHours) && enteredHours > 0
         ? Math.min(14, Math.max(1, enteredHours))
         : Number(course.dailyGoalHours || 5);
@@ -3343,7 +3365,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours</label>
-                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${getCourseById(document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id).dailyGoalHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
+                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${getCourseById(document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id).dailyGoalHours || 1}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
               </div>
             </div>
             <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
