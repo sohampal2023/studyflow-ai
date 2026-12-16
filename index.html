@@ -1256,7 +1256,7 @@
           deadline: schedDate,
           reminder: '',
           recurring: 'None',
-          source: plan.status === 'AI Fallback Generated' ? 'AI Fallback' : 'Admin Approved',
+          source: plan.status === 'AI Published' ? 'AI Generated Plan' : (plan.status === 'AI Fallback Generated' ? 'AI Fallback' : 'Admin Approved'),
           completed: false,
           completedAt: null
         };
@@ -3220,7 +3220,14 @@
       const course = getCourseById(targetCourseId);
       const courseSubjects = toArray(course.subjects);
       const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
-      const dailyHours = Number(document.getElementById('planner-hours')?.value || course.dailyGoalHours || 5);
+      const hoursInput = document.getElementById('planner-hours');
+      const enteredHours = Number(hoursInput?.value);
+      const dailyHours = Number.isFinite(enteredHours) && enteredHours > 0
+        ? Math.min(14, Math.max(1, enteredHours))
+        : Number(course.dailyGoalHours || 5);
+      // Persist the latest student-entered availability so the next plan does not
+      // silently fall back to the old course default.
+      course.dailyGoalHours = dailyHours;
       plannerHorizon = horizon;
 
       let blocks = null;
@@ -3270,7 +3277,25 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
         blocks = generateDeterministicSchedule(course, horizon, dailyHours);
       }
 
-      await rescheduleOutstandingTasks(course.id);
+      // A newly generated plan replaces the previous generated plan for this
+      // course. Keep manually-created tasks, but remove every task tied to an
+      // older plan and remove those old plans from the student's plan history.
+      const oldCoursePlans = toArray(appState.reviewQueue).filter(p =>
+        p.courseId === course.id &&
+        (!p.studentUid || p.studentUid === (currentUser ? currentUser.uid : 'guest'))
+      );
+      const oldPlanIds = new Set(oldCoursePlans.map(p => p.id));
+      const oldPlanTasks = toArray(appState.tasks).filter(t =>
+        t.courseId === course.id && (oldPlanIds.has(t.planId) || String(t.id || '').startsWith('plan_'))
+      );
+      appState.tasks = toArray(appState.tasks).filter(t => !oldPlanTasks.some(old => old.id === t.id));
+      appState.reviewQueue = toArray(appState.reviewQueue).filter(p => !oldPlanIds.has(p.id));
+      if (appState.courseApprovedPlans?.[course.id]) {
+        for (const oldId of oldPlanIds) delete appState.courseApprovedPlans[course.id][oldId];
+      }
+
+      // Do not carry overdue generated tasks into the replacement schedule:
+      // the new plan itself is the fresh allocation of the available hours.
       const newPlan = {
         id: uid(),
         courseId: course.id,
@@ -3298,6 +3323,14 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       plannerGenerating = false;
 
       if (currentUser && db) {
+        // Remove old plan/task records in the database as well as local state.
+        for (const oldPlan of oldCoursePlans) {
+          await remove(ref(db, `studyflow/reviewQueue/${oldPlan.id}`));
+          await remove(ref(db, `studyflow/courseApprovedPlans/${course.id}/${oldPlan.id}`));
+        }
+        for (const oldTask of oldPlanTasks) {
+          await remove(ref(db, `studyflow/users/${currentUser.uid}/tasks/${oldTask.id}`));
+        }
         await set(ref(db, `studyflow/reviewQueue/${newPlan.id}`), newPlan);
         await set(ref(db, `studyflow/courseApprovedPlans/${course.id}/${newPlan.id}`), newPlan);
         for (const task of generated) await set(ref(db, `studyflow/users/${currentUser.uid}/tasks/${task.id}`), task);
@@ -3339,7 +3372,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours</label>
-                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${getPrimaryActiveCourse().dailyGoalHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
+                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${getCourseById(document.getElementById('planner-course-select')?.value || getPrimaryActiveCourse().id).dailyGoalHours}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
               </div>
             </div>
             <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
