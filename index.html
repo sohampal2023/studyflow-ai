@@ -2651,7 +2651,7 @@ window.toggleTaskComplete = async (taskId) => {
       openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Day End — move unfinished tasks?</h3><p class="text-sm text-slate-600">${pending.length} of ${todays.length} task(s) are unfinished. Confirm to move them forward as high-priority backlog tasks, skipping Sundays and respecting your daily study-hour limit (${Number(appState.profile?.dailyGoalHours) || 6} hours).</p><ul class="list-disc pl-5 text-xs text-slate-600 max-h-36 overflow-auto">${pending.map(t=>`<li>${escapeHtml(t.title)}</li>`).join('')}</ul></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Cancel</button><button onclick="confirmDayEndMove()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-semibold">Move unfinished tasks</button></div></div>`);
     };
 
-    window.confirmDayEndMove = async () => {
+   window.confirmDayEndMove = async () => {
   const pending = getCourseTasks().filter(t => t.scheduledDate === TODAY && !t.completed);
   if (!pending.length) { closeCustomModal(); dayEndReview(); return; }
 
@@ -2660,22 +2660,19 @@ window.toggleTaskComplete = async (taskId) => {
 
   try {
     for (const task of pending) {
-      if (!task.originalScheduledDate) {
-        task.originalScheduledDate = task.scheduledDate;
-      }
+      if (!task.originalScheduledDate) task.originalScheduledDate = task.scheduledDate;
       task.scheduledDate = targetSunday;
       task.deadline = targetSunday;
       task.skipped = true;
       task.category = 'Backlog';
       task.priority = 'High';
-      task.completionStatus = `Skipped (${task.originalScheduledDate}) — Transferred to Sunday`;
+      task.completionStatus = `Skipped (${task.originalScheduledDate}) → Sunday`;
       task.source = 'Auto-Transferred (Sunday)';
-      task.description = [task.description, `Moved by Day End Review to nearest Sunday (${targetSunday}).`].filter(Boolean).join(' ');
       await saveTaskItemToRTDB(task);
     }
     closeCustomModal();
     renderCurrentTab();
-    showToast(`${pending.length} unfinished task(s) marked skipped and transferred to Sunday (${targetSunday}).`, 'success');
+    showToast(`${pending.length} unfinished task(s) transferred to Sunday (${targetSunday}).`, 'success');
   } catch (err) {
     showToast('Day End transfer failed: ' + err.message, 'error');
     renderCurrentTab();
@@ -3282,45 +3279,58 @@ let isAutoTransferringSunday = false;
 
 async function autoTransferSkippedToNearestSunday() {
   if (isAutoTransferringSunday || isAdmin) return;
-  const overdue = getCourseTasks().filter(t =>
-    !t.completed &&
-    t.scheduledDate &&
-    t.scheduledDate < TODAY
-  );
-  if (!overdue.length) return;
-
   isAutoTransferringSunday = true;
-  try {
-    // If today is Sunday, overdue tasks from earlier days move to today; otherwise to the upcoming Sunday
-    const targetSunday = getNearestSunday(TODAY, true);
-    let movedCount = 0;
 
-    for (const task of overdue) {
-      if (!task.originalScheduledDate) {
-        task.originalScheduledDate = task.scheduledDate;
+  try {
+    // 1. Remove old auto-generated Sunday placeholder tasks so Sunday stays blank
+    const fillerTitles = new Set([
+      'Unfinished topics and backlog clearance',
+      'Cumulative revision across enrolled courses'
+    ]);
+    const oldSundayFillers = getCourseTasks().filter(t =>
+      !t.completed &&
+      !t.skipped &&
+      t.scheduledDate &&
+      new Date(t.scheduledDate + 'T12:00:00').getDay() === 0 &&
+      fillerTitles.has(String(t.title || '').trim())
+    );
+
+    if (oldSundayFillers.length) {
+      const fillerIds = new Set(oldSundayFillers.map(t => t.id));
+      appState.tasks = appState.tasks.filter(t => !fillerIds.has(t.id));
+      if (currentUser && db) {
+        for (const t of oldSundayFillers) {
+          await remove(ref(db, `studyflow/users/${currentUser.uid}/tasks/${t.id}`));
+        }
       }
+    }
+
+    // 2. Mark any past-due uncompleted tasks as skipped and move to nearest Sunday
+    const overdue = getCourseTasks().filter(t =>
+      !t.completed &&
+      t.scheduledDate &&
+      t.scheduledDate < TODAY
+    );
+    if (!overdue.length) return;
+
+    const targetSunday = getNearestSunday(TODAY, true);
+    for (const task of overdue) {
+      if (!task.originalScheduledDate) task.originalScheduledDate = task.scheduledDate;
       task.scheduledDate = targetSunday;
       task.deadline = targetSunday;
       task.skipped = true;
       task.category = 'Backlog';
       task.priority = 'High';
-      task.completionStatus = `Skipped (${task.originalScheduledDate}) — Transferred to Sunday`;
+      task.completionStatus = `Skipped (${task.originalScheduledDate}) → Sunday`;
       task.source = 'Auto-Transferred (Sunday)';
-      if (!String(task.description || '').includes('Auto-transferred to nearest Sunday')) {
-        task.description = [task.description, `Auto-transferred to nearest Sunday (${targetSunday}) from ${task.originalScheduledDate}.`].filter(Boolean).join(' ');
-      }
       await saveTaskItemToRTDB(task);
-      movedCount++;
     }
 
-    if (movedCount > 0) {
-      showToast(`${movedCount} uncompleted/skipped task(s) automatically transferred to Sunday (${targetSunday}).`, 'warning');
-    }
+    showToast(`${overdue.length} uncompleted/skipped task(s) transferred to Sunday (${targetSunday}).`, 'warning');
   } finally {
     isAutoTransferringSunday = false;
   }
 }
-
 window.skipTaskToNearestSunday = async (taskId) => {
   const task = appState.tasks.find(t => t.id === taskId);
   if (!task || task.completed) return;
@@ -4349,131 +4359,119 @@ window.importQuestionCSV = async () => {
     // =========================================================================
     // 12. MODULE 5: AI ADAPTIVE STUDY PLANNER (SUBMITS TO ADMIN REVIEW QUEUE)
     // =========================================================================
-    function generateDeterministicSchedule(courses, horizon, dailyHours, taskSnapshot = [], mockTests = []) {
-      const courseList = toArray(courses);
-      const hours = Math.min(14, Math.max(0.5, Number(dailyHours) || 0.5));
-      const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 7 : 30;
-      const blocks = [];
-      const slotMinutes = 30;
-      const totalMinutes = Math.floor((hours * 60) / slotMinutes) * slotMinutes;
-      const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-      const missed = taskSnapshot.filter(t => !t.completed && t.scheduledDate && t.scheduledDate < TODAY);
-      const subjectQueues = courseList.map(course => ({
-        course,
-        subjects: toArray(course.subjects).map(subject => {
-          const topics = toArray(subject.topics);
-          const incomplete = topics.filter(t => !t.completed);
-          const relatedTasks = taskSnapshot.filter(t =>
-            String(t.courseId) === String(course.id) && String(t.subjectId) === String(subject.id)
-          );
-          const pendingTasks = relatedTasks.filter(t => !t.completed);
-          const overdueTasks = pendingTasks.filter(t => t.scheduledDate && t.scheduledDate < TODAY);
-          const quizScores = relatedTasks.map(t => Number(t.quizScore)).filter(n => Number.isFinite(n) && n >= 0);
-          const weakness = quizScores.length ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : 100;
-          return {
-            ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
-            progress: Number(computeSubjectAutoProgress(subject)?.pct || 0),
-            nextTopic: incomplete[0]?.name || subject.name,
-            pendingTopics: incomplete, pendingTaskCount: pendingTasks.length,
-            overdueTaskCount: overdueTasks.length, weakness
-          };
-        }).filter(subject => subject.pendingTopics.length || subject.progress < 100 || subject.pendingTaskCount > 0)
-          .sort((a, b) =>
-            b.overdueTaskCount - a.overdueTaskCount ||
-            b.pendingTaskCount - a.pendingTaskCount ||
-            a.weakness - b.weakness ||
-            a.progress - b.progress
-          ),
-        cursor: 0
-      }));
-      const courseRotation = subjectQueues.map((_, i) => i);
-      let rotationCursor = 0;
+   function generateDeterministicSchedule(courses, horizon, dailyHours, taskSnapshot = [], mockTests = []) {
+  const courseList = toArray(courses);
+  const hours = Math.min(14, Math.max(0.5, Number(dailyHours) || 0.5));
+  const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 7 : 30;
+  const blocks = [];
+  const slotMinutes = 30;
+  const totalMinutes = Math.floor((hours * 60) / slotMinutes) * slotMinutes;
+  const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
-      const chooseCourseSubject = () => {
-        if (!subjectQueues.length) return null;
-        for (let tries = 0; tries < subjectQueues.length; tries++) {
-          const idx = courseRotation[rotationCursor++ % courseRotation.length];
-          const group = subjectQueues[idx];
-          if (group.subjects.length) {
-            const subject = group.subjects[group.cursor % group.subjects.length];
-            group.cursor++;
-            return subject;
-          }
-        }
-        const group = subjectQueues[courseRotation[rotationCursor++ % courseRotation.length]];
-        if (!group) return null;
-        const course = group.course;
-        return { courseId: course.id, courseName: course.name, name: 'Cumulative Revision', progress: 100, nextTopic: 'Cumulative Revision' };
+  const subjectQueues = courseList.map(course => ({
+    course,
+    subjects: toArray(course.subjects).map(subject => {
+      const topics = toArray(subject.topics);
+      const incomplete = topics.filter(t => !t.completed);
+      const relatedTasks = taskSnapshot.filter(t =>
+        String(t.courseId) === String(course.id) && String(t.subjectId) === String(subject.id)
+      );
+      const pendingTasks = relatedTasks.filter(t => !t.completed);
+      const overdueTasks = pendingTasks.filter(t => t.scheduledDate && t.scheduledDate < TODAY);
+      const quizScores = relatedTasks.map(t => Number(t.quizScore)).filter(n => Number.isFinite(n) && n >= 0);
+      const weakness = quizScores.length ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : 100;
+      return {
+        ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
+        progress: Number(computeSubjectAutoProgress(subject)?.pct || 0),
+        nextTopic: incomplete[0]?.name || subject.name,
+        pendingTopics: incomplete, pendingTaskCount: pendingTasks.length,
+        overdueTaskCount: overdueTasks.length, weakness
       };
+    }).filter(subject => subject.pendingTopics.length || subject.progress < 100 || subject.pendingTaskCount > 0)
+      .sort((a, b) =>
+        b.overdueTaskCount - a.overdueTaskCount ||
+        b.pendingTaskCount - a.pendingTaskCount ||
+        a.weakness - b.weakness ||
+        a.progress - b.progress
+      ),
+    cursor: 0
+  }));
 
-      for (let d = 1; d <= numDays; d++) {
-  const date = addDays(TODAY, d - 1);
-  const isSunday = new Date(date + 'T12:00:00').getDay() === 0;
-  // Keep Sundays completely blank by default
-  if (isSunday) continue;
+  const courseRotation = subjectQueues.map((_, i) => i);
+  let rotationCursor = 0;
 
-  let remaining = totalMinutes;
-  let clock = 9 * 60;
-  let blockIndex = 0;
-  const enrolledIds = new Set(courseList.map(c => String(c.id)));
-  const dueMock = toArray(mockTests).find(m =>
-    enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
-  ); null;
-        while (remaining >= slotMinutes) {
-          let subject = chooseCourseSubject();
-          let type = 'Study';
-          let topic = subject?.nextTopic || 'Core syllabus and practice';
-          if (dueMock && blockIndex === 0) {
-            const owner = courseList.find(c => String(c.id) === String(dueMock.courseId));
-            const mockSubject = toArray(owner?.subjects).find(s => String(s.id) === String(dueMock.subjectId));
-            subject = {
-              courseId: owner?.id, courseName: owner?.name,
-              name: mockSubject?.name || 'Full Syllabus',
-              nextTopic: dueMock.name || 'Scheduled Mock Test'
-            };
-            type = 'Mock Test';
-            topic = dueMock.name || 'Scheduled Mock Test';
-          } else if (isSunday) {
-            type = blockIndex % 2 === 0 ? 'Backlog' : 'Revision';
-            const pending = missed.length ? missed[(d + blockIndex) % missed.length] : null;
-            if (pending) {
-              const owner = courseList.find(c => String(c.id) === String(pending.courseId));
-              if (owner) {
-                subject = {
-                  courseId: owner.id, courseName: owner.name,
-                  name: owner.subjects?.find(s => s.id === pending.subjectId)?.name || 'Backlog',
-                  nextTopic: pending.title
-                };
-                topic = pending.title;
-              }
-            } else {
-              topic = type === 'Backlog' ? 'Unfinished topics and backlog clearance' : 'Cumulative revision across enrolled courses';
-            }
-          } else if (blockIndex > 0 && blockIndex % 3 === 2) {
-            type = 'Revision';
-            topic = 'Active recall, PYQs and spaced revision';
-          }
-          if (!subject && courseList.length) {
-            const c = courseList[blockIndex % courseList.length];
-            subject = { courseId: c.id, courseName: c.name, name: 'General Study', nextTopic: 'General syllabus study' };
-          }
-          if (!subject) break;
-          const duration = Math.min(slotMinutes, remaining);
-          blocks.push({
-            day: `Day ${d}`, scheduledDate: date,
-            time: `${toClock(clock)} - ${toClock(clock + duration)}`,
-            startTime: toClock(clock), endTime: toClock(clock + duration),
-            subject: subject.name || 'General Study', topic, type,
-            courseId: subject.courseId, courseName: subject.courseName,
-            durationHours: duration / 60
-          });
-          clock += duration;
-          remaining -= duration;
-          blockIndex++;
-        }
+  const chooseCourseSubject = () => {
+    if (!subjectQueues.length) return null;
+    for (let tries = 0; tries < subjectQueues.length; tries++) {
+      const idx = courseRotation[rotationCursor++ % courseRotation.length];
+      const group = subjectQueues[idx];
+      if (group.subjects.length) {
+        const subject = group.subjects[group.cursor % group.subjects.length];
+        group.cursor++;
+        return subject;
       }
-      return blocks;
     }
+    const group = subjectQueues[courseRotation[rotationCursor++ % courseRotation.length]];
+    if (!group) return null;
+    const course = group.course;
+    return { courseId: course.id, courseName: course.name, name: 'Cumulative Revision', progress: 100, nextTopic: 'Cumulative Revision' };
+  };
+
+  for (let d = 1; d <= numDays; d++) {
+    const date = addDays(TODAY, d - 1);
+    const isSunday = new Date(date + 'T12:00:00').getDay() === 0;
+    if (isSunday) continue; // Keep Sundays completely blank
+
+    let remaining = totalMinutes;
+    let clock = 9 * 60;
+    let blockIndex = 0;
+    const enrolledIds = new Set(courseList.map(c => String(c.id)));
+    const dueMock = toArray(mockTests).find(m =>
+      enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
+    );
+
+    while (remaining >= slotMinutes) {
+      let subject = chooseCourseSubject();
+      let type = 'Study';
+      let topic = subject?.nextTopic || 'Core syllabus and practice';
+
+      if (dueMock && blockIndex === 0) {
+        const owner = courseList.find(c => String(c.id) === String(dueMock.courseId));
+        const mockSubject = toArray(owner?.subjects).find(s => String(s.id) === String(dueMock.subjectId));
+        subject = {
+          courseId: owner?.id, courseName: owner?.name,
+          name: mockSubject?.name || 'Full Syllabus',
+          nextTopic: dueMock.name || 'Scheduled Mock Test'
+        };
+        type = 'Mock Test';
+        topic = dueMock.name || 'Scheduled Mock Test';
+      } else if (blockIndex > 0 && blockIndex % 3 === 2) {
+        type = 'Revision';
+        topic = 'Active recall, PYQs and spaced revision';
+      }
+
+      if (!subject && courseList.length) {
+        const c = courseList[blockIndex % courseList.length];
+        subject = { courseId: c.id, courseName: c.name, name: 'General Study', nextTopic: 'General syllabus study' };
+      }
+      if (!subject) break;
+
+      const duration = Math.min(slotMinutes, remaining);
+      blocks.push({
+        day: `Day ${d}`, scheduledDate: date,
+        time: `${toClock(clock)} - ${toClock(clock + duration)}`,
+        startTime: toClock(clock), endTime: toClock(clock + duration),
+        subject: subject.name || 'General Study', topic, type,
+        courseId: subject.courseId, courseName: subject.courseName,
+        durationHours: duration / 60
+      });
+      clock += duration;
+      remaining -= duration;
+      blockIndex++;
+    }
+  }
+  return blocks;
+}
 
     function isStudentAiPlan(plan, studentUid) {
       if (!plan || plan.studentUid !== studentUid) return false;
