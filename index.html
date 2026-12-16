@@ -955,19 +955,19 @@
       `;
     }
 
+    function normalizeEnrolledCourseIds(value) {
+      return [...new Set(toArray(value).map(item =>
+        typeof item === 'string' ? item : (item?.courseId || item?.id || item?.key || '')
+      ).filter(Boolean).map(String))];
+    }
+
     function getEnrolledCourseIds() {
-      const allIds = appState.courses.map(c => c.id);
-      let enrolled = toArray(appState.profile.enrolledCourses).filter(id => allIds.includes(id));
-      if (enrolled.length === 0 && allIds.length > 0) {
-        enrolled = [allIds[0]];
-        appState.profile.enrolledCourses = enrolled;
-      }
-      return enrolled;
+      return normalizeEnrolledCourseIds(appState.profile?.enrolledCourses);
     }
 
     function getEnrolledCourses() {
-      const ids = getEnrolledCourseIds();
-      return appState.courses.filter(c => ids.includes(c.id));
+      const ids = new Set(getEnrolledCourseIds());
+      return appState.courses.filter(c => ids.has(String(c.id)));
     }
 
     function getScopedCourseIds() {
@@ -1000,8 +1000,10 @@
     }
 
     function getCourseTasks() {
-      const scopedIds = getScopedCourseIds();
-      return toArray(appState.tasks).filter(t => !t.courseId || scopedIds.includes(t.courseId));
+      const enrolledIds = new Set(getEnrolledCourseIds());
+      return toArray(appState.tasks).filter(t =>
+        !t.courseId || enrolledIds.has(String(t.courseId))
+      );
     }
 
     function getCourseSessions() {
@@ -1015,15 +1017,18 @@
     }
 
     function getCoursePlans() {
-      const scopedIds = getScopedCourseIds();
-      const reviewPlans = toArray(appState.reviewQueue).filter(p => scopedIds.includes(p.courseId));
+      // The planner is a combined programme view; never scope plans to the header filter.
+      const enrolledIds = new Set(getEnrolledCourseIds());
+      const ownUid = currentUser?.uid;
+      const reviewPlans = toArray(appState.reviewQueue).filter(p =>
+        enrolledIds.has(String(p.courseId)) && (!p.studentUid || p.studentUid === ownUid)
+      );
       const approvedList = [];
-      scopedIds.forEach(cid => {
+      enrolledIds.forEach(cid => {
         const map = appState.courseApprovedPlans?.[cid] || {};
         Object.values(map).forEach(p => {
-          if (!reviewPlans.some(rp => rp.id === p.id)) {
-            approvedList.push(p);
-          }
+          if (p.globalMultiCoursePlan === true && p.studentUid !== ownUid) return;
+          if (!reviewPlans.some(rp => rp.id === p.id)) approvedList.push(p);
         });
       });
       return [...reviewPlans, ...approvedList].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
@@ -1229,6 +1234,9 @@
 
     // Automatically converts an Admin-Approved or AI-Fallback plan into deterministic To-Do tasks
     function buildTasksFromApprovedPlan(plan) {
+      // Global adaptive plans already write their own course/topic-linked tasks atomically.
+      // Do not create a second legacy task set when the shared-plan listener observes them.
+      if (plan?.globalMultiCoursePlan === true) return [];
       const course = getCourseById(plan.courseId);
       const courseSubs = toArray(course.subjects);
       const blocks = toArray(plan.blocks);
@@ -2122,9 +2130,10 @@
                     <div class="bg-blue-600 h-full rounded-full transition-all" style="width:${pct}%"></div>
                   </div>
                 </div>
-                <button onclick="openTaskModal(null, '${todoFilter === 'SelectedDate' ? todoSelectedDate : TODAY}')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0">
-                  + Add Task
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button onclick="dayEndReview()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl">Day End</button>
+                  <button onclick="openTaskModal(null, '${todoFilter === 'SelectedDate' ? todoSelectedDate : TODAY}')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl">+ Add Task</button>
+                </div>
               </div>
             </div>
 
@@ -2165,7 +2174,7 @@
                       ${t.description ? `<p class="text-xs text-slate-500 mt-1">${t.description}</p>` : ''}
                       <div class="flex flex-wrap items-center gap-3 mt-2 text-[11px] text-slate-400">
                         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${sub.color}"></span> ${sub.name}</span>
-                        <span>Scheduled: <strong class="text-slate-600">${t.scheduledDate}</strong></span>
+                        <span>Course: <strong class="text-slate-600">${escapeHtml(t.courseName || getCourseById(t.courseId)?.name || "Course")}</strong></span><span>Scheduled: <strong class="text-slate-600">${t.scheduledDate}</strong></span>${t.startTime ? `<span>${t.startTime}–${t.endTime} (${t.durationHours || 0}h)</span>` : ""}
                         ${t.completedAt ? `<span>Completed: <strong class="text-emerald-600">${t.completedAt}</strong></span>` : ''}
                         ${t.reminder ? `<span>⏰ ${t.reminder}</span>` : ''}
                       </div>
@@ -2216,10 +2225,80 @@
       const task = appState.tasks.find(t => t.id === taskId);
       if (!task) return;
       if (task.completed) {
-        task.completed = false; task.completedAt = null;
-        await saveTaskItemToRTDB(task); renderCurrentTab(); return;
+        openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Undo task completion?</h3><p class="text-sm text-slate-600">This will reset <strong>${escapeHtml(task.title)}</strong> to pending and permanently delete its learning-evidence submissions. Quiz and examination history will be preserved.</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Keep completed</button><button onclick="confirmUndoTask('${taskId}')" class="px-4 py-2 bg-red-600 text-white rounded-xl font-semibold">Reset & delete submissions</button></div></div>`);
+        return;
       }
-      openSubmissionModal(taskId);
+      openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Confirm task completion</h3><p class="text-sm text-slate-600">Before marking <strong>${escapeHtml(task.title)}</strong> complete, you must submit learning evidence and complete its MCQ check.</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal();renderCurrentTab()" class="px-4 py-2 border rounded-xl">Not now</button><button onclick="closeCustomModal();openSubmissionModal('${taskId}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold">Continue to submission</button></div></div>`);
+    };
+
+    window.confirmUndoTask = async (taskId) => {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      try {
+        const linked = appState.submissions.filter(sub => sub.taskId === taskId || (task.submissionId && sub.id === task.submissionId));
+        if (currentUser && db) {
+          for (const sub of linked) await remove(ref(db, `studyflow/users/${currentUser.uid}/submissions/${sub.id}`));
+        }
+        const linkedIds = new Set(linked.map(sub => sub.id));
+        appState.submissions = appState.submissions.filter(sub => !linkedIds.has(sub.id));
+        task.completed = false;
+        task.completedAt = null;
+        task.completionStatus = 'Pending — evidence removed';
+        delete task.submissionId;
+        await saveTaskItemToRTDB(task);
+        closeCustomModal(); renderCurrentTab();
+        showToast(`Task reset. ${linked.length} learning-evidence submission(s) deleted; quiz/exam history preserved.`, 'success');
+      } catch (err) {
+        showToast('Could not reset task: ' + err.message, 'error');
+      }
+    };
+
+    window.dayEndReview = () => {
+      const todays = getCourseTasks().filter(t => t.scheduledDate === TODAY);
+      if (!todays.length) {
+        openCustomModal(`<div class="space-y-4"><h3 class="text-base font-bold text-slate-900">Day End Review</h3><p class="text-sm text-slate-600">There are no tasks scheduled for today.</p><div class="flex justify-end"><button onclick="closeCustomModal()" class="px-4 py-2 bg-blue-600 text-white rounded-xl">Close</button></div></div>`);
+        return;
+      }
+      const pending = todays.filter(t => !t.completed);
+      if (!pending.length) {
+        openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Excellent work!</h3><p class="text-sm text-slate-600">You completed all ${todays.length} task(s) scheduled for today. Would you like to continue studying or sign out?</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Continue studying</button><button onclick="closeCustomModal();handleSignOut()" class="px-4 py-2 bg-slate-900 text-white rounded-xl font-semibold">Sign out</button></div></div>`);
+        return;
+      }
+      openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Day End — move unfinished tasks?</h3><p class="text-sm text-slate-600">${pending.length} of ${todays.length} task(s) are unfinished. Confirm to move them forward as high-priority backlog tasks, skipping Sundays and respecting your daily study-hour limit (${Number(appState.profile?.dailyGoalHours) || 6} hours).</p><ul class="list-disc pl-5 text-xs text-slate-600 max-h-36 overflow-auto">${pending.map(t=>`<li>${escapeHtml(t.title)}</li>`).join('')}</ul></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Cancel</button><button onclick="confirmDayEndMove()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-semibold">Move unfinished tasks</button></div></div>`);
+    };
+
+    window.confirmDayEndMove = async () => {
+      const pending = getCourseTasks().filter(t => t.scheduledDate === TODAY && !t.completed)
+        .sort((a,b) => (a.startTime || '').localeCompare(b.startTime || ''));
+      if (!pending.length) { closeCustomModal(); dayEndReview(); return; }
+      const dailyCap = Math.max(0.5, Number(appState.profile?.dailyGoalHours) || 6);
+      const minutes = t => Math.max(30, Number(t.durationHours || (t.durationMinutes ? t.durationMinutes/60 : 1)) * 60);
+      const dateMinutes = (date, currentTask) => getCourseTasks().filter(t => t.scheduledDate === date && t !== currentTask).reduce((sum,t) => sum + (t.completed ? 0 : minutes(t)), 0);
+      let cursor = TODAY;
+      try {
+        for (const task of pending) {
+          const need = minutes(task);
+          if (need > dailyCap * 60) throw new Error(`Task '${task.title}' exceeds the daily study-hour limit and needs manual adjustment.`);
+          let attempts = 0;
+          do {
+            cursor = nextStudyDate(cursor, 1);
+            attempts++;
+            if (attempts > 366) throw new Error('Could not find available study dates within one year.');
+          } while (dateMinutes(cursor, task) + need > dailyCap * 60);
+          task.scheduledDate = cursor;
+          task.deadline = cursor;
+          task.category = 'Backlog';
+          task.priority = 'High';
+          task.source = task.source || 'Day End Compensation';
+          task.description = [task.description, 'Moved forward by Day End Review as unfinished compensation work.'].filter(Boolean).join(' ');
+          await saveTaskItemToRTDB(task);
+        }
+        closeCustomModal(); renderCurrentTab();
+        showToast(`${pending.length} unfinished task(s) moved to future study days.`, 'success');
+      } catch (err) {
+        showToast('Day End rescheduling stopped: ' + err.message, 'error');
+        renderCurrentTab();
+      }
     };
 
     function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -3173,172 +3252,294 @@
     // =========================================================================
     // 12. MODULE 5: AI ADAPTIVE STUDY PLANNER (SUBMITS TO ADMIN REVIEW QUEUE)
     // =========================================================================
-    function generateDeterministicSchedule(courses, horizon, dailyHours) {
+    function generateDeterministicSchedule(courses, horizon, dailyHours, taskSnapshot = [], mockTests = []) {
       const courseList = toArray(courses);
-      const hours = Math.min(14, Math.max(1, Number(dailyHours) || 1));
+      const hours = Math.min(14, Math.max(0.5, Number(dailyHours) || 0.5));
       const numDays = horizon === 'Daily' ? 1 : horizon === 'Weekly' ? 7 : 30;
-      const enrolledIds = courseList.map(c => c.id);
-      const missed = getCourseTasks()
-        .filter(t => enrolledIds.includes(t.courseId) && !t.completed && t.scheduledDate < TODAY)
-        .sort((a, b) => String(a.scheduledDate).localeCompare(String(b.scheduledDate)));
-      // Keep each enrolled course in its own subject queue. Rotate by course
-      // first so a course with many subjects cannot crowd out another enrolment.
+      const blocks = [];
+      const slotMinutes = 30;
+      const totalMinutes = Math.floor((hours * 60) / slotMinutes) * slotMinutes;
+      const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+      const missed = taskSnapshot.filter(t => !t.completed && t.scheduledDate && t.scheduledDate < TODAY);
       const subjectQueues = courseList.map(course => ({
         course,
-        subjects: toArray(course.subjects).map(subject => ({
-          ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
-          progress: computeSubjectAutoProgress(subject).pct
-        })).sort((a, b) => a.progress - b.progress),
+        subjects: toArray(course.subjects).map(subject => {
+          const topics = toArray(subject.topics);
+          const incomplete = topics.filter(t => !t.completed);
+          const relatedTasks = taskSnapshot.filter(t =>
+            String(t.courseId) === String(course.id) && String(t.subjectId) === String(subject.id)
+          );
+          const pendingTasks = relatedTasks.filter(t => !t.completed);
+          const overdueTasks = pendingTasks.filter(t => t.scheduledDate && t.scheduledDate < TODAY);
+          const quizScores = relatedTasks.map(t => Number(t.quizScore)).filter(n => Number.isFinite(n) && n >= 0);
+          const weakness = quizScores.length ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : 100;
+          return {
+            ...subject, courseId: course.id, courseName: course.name, courseCode: course.code,
+            progress: Number(computeSubjectAutoProgress(subject)?.pct || 0),
+            nextTopic: incomplete[0]?.name || subject.name,
+            pendingTopics: incomplete, pendingTaskCount: pendingTasks.length,
+            overdueTaskCount: overdueTasks.length, weakness
+          };
+        }).filter(subject => subject.pendingTopics.length || subject.progress < 100 || subject.pendingTaskCount > 0)
+          .sort((a, b) =>
+            b.overdueTaskCount - a.overdueTaskCount ||
+            b.pendingTaskCount - a.pendingTaskCount ||
+            a.weakness - b.weakness ||
+            a.progress - b.progress
+          ),
         cursor: 0
-      })).filter(group => group.subjects.length > 0);
-      const nextSubjectForCourse = group => {
+      }));
+      const courseRotation = subjectQueues.map((_, i) => i);
+      let rotationCursor = 0;
+
+      const chooseCourseSubject = () => {
+        if (!subjectQueues.length) return null;
+        for (let tries = 0; tries < subjectQueues.length; tries++) {
+          const idx = courseRotation[rotationCursor++ % courseRotation.length];
+          const group = subjectQueues[idx];
+          if (group.subjects.length) {
+            const subject = group.subjects[group.cursor % group.subjects.length];
+            group.cursor++;
+            return subject;
+          }
+        }
+        const group = subjectQueues[courseRotation[rotationCursor++ % courseRotation.length]];
         if (!group) return null;
-        const subject = group.subjects[group.cursor % group.subjects.length];
-        group.cursor += 1;
-        return subject;
-      };
-      const blocks = [];
-      const toClock = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-      const addBlock = (day, startMins, duration, subject, topic, type) => {
-        if (!duration || duration <= 0) return;
-        const endMins = startMins + Math.round(duration * 60);
-        const owner = subject || { courseId: courseList[0]?.id, courseName: courseList[0]?.name || 'Study', name: 'General Study' };
-        const topics = toArray(owner.topics);
-        const nextTopic = topics.find(t => !t.completed)?.name || topic;
-        blocks.push({
-          day: `Day ${day}`, time: `${toClock(startMins)} - ${toClock(endMins)}`,
-          subject: owner.name || 'General Study', topic: topic || nextTopic, type,
-          courseId: owner.courseId, courseName: owner.courseName,
-          durationHours: Math.round(duration * 100) / 100
-        });
+        const course = group.course;
+        return { courseId: course.id, courseName: course.name, name: 'Cumulative Revision', progress: 100, nextTopic: 'Cumulative Revision' };
       };
 
       for (let d = 1; d <= numDays; d++) {
-        const actualDate = addDays(TODAY, d - 1);
-        const weekday = new Date(actualDate + 'T12:00:00').getDay();
-        const courseGroupIndex = subjectQueues.length ? (d - 1) % subjectQueues.length : 0;
-        const firstGroup = subjectQueues[courseGroupIndex];
-        const secondGroup = subjectQueues.length > 1
-          ? subjectQueues[(courseGroupIndex + 1) % subjectQueues.length]
-          : firstGroup;
-        const first = nextSubjectForCourse(firstGroup);
-        const second = hours > 1 ? nextSubjectForCourse(secondGroup) : first;
-
-        if (weekday === 0) {
-          const backlogTask = missed.length ? missed[(d - 1) % missed.length] : null;
-          const backlogCourse = courseList.find(c => c.id === backlogTask?.courseId) || first || courseList[courseGroupIndex];
-          addBlock(d, 9 * 60, hours, backlogCourse,
-            backlogTask ? `Backlog: ${backlogTask.title}` : 'Backlog clearance & cumulative revision',
-            'Backlog');
-        } else if (hours <= 1) {
-          addBlock(d, 9 * 60, hours, first,
-            first ? (toArray(first.topics).find(t => !t.completed)?.name || `Core syllabus (${first.progress}% complete)`) : 'Core curriculum study',
-            'Study');
-        } else {
-          const studyHours = Math.round(hours * 0.75 * 2) / 2;
-          const revisionHours = Math.round((hours - studyHours) * 2) / 2;
-          addBlock(d, 9 * 60, studyHours, first,
-            first ? (toArray(first.topics).find(t => !t.completed)?.name || `Core syllabus (${first.progress}% complete)`) : 'Core curriculum study',
-            'Study');
-          if (revisionHours > 0) {
-            addBlock(d, 9 * 60 + Math.round(studyHours * 60) + 30, revisionHours, second,
-              'Active Recall, PYQs & Formula Revision', 'Revision');
+        const date = addDays(TODAY, d - 1);
+        const isSunday = new Date(date + 'T12:00:00').getDay() === 0;
+        let remaining = totalMinutes;
+        let clock = 9 * 60;
+        let blockIndex = 0;
+        const enrolledIds = new Set(courseList.map(c => String(c.id)));
+        const dueMock = !isSunday ? toArray(mockTests).find(m =>
+          enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
+        ) : null;
+        while (remaining >= slotMinutes) {
+          let subject = chooseCourseSubject();
+          let type = 'Study';
+          let topic = subject?.nextTopic || 'Core syllabus and practice';
+          if (dueMock && blockIndex === 0) {
+            const owner = courseList.find(c => String(c.id) === String(dueMock.courseId));
+            const mockSubject = toArray(owner?.subjects).find(s => String(s.id) === String(dueMock.subjectId));
+            subject = {
+              courseId: owner?.id, courseName: owner?.name,
+              name: mockSubject?.name || 'Full Syllabus',
+              nextTopic: dueMock.name || 'Scheduled Mock Test'
+            };
+            type = 'Mock Test';
+            topic = dueMock.name || 'Scheduled Mock Test';
+          } else if (isSunday) {
+            type = blockIndex % 2 === 0 ? 'Backlog' : 'Revision';
+            const pending = missed.length ? missed[(d + blockIndex) % missed.length] : null;
+            if (pending) {
+              const owner = courseList.find(c => String(c.id) === String(pending.courseId));
+              if (owner) {
+                subject = {
+                  courseId: owner.id, courseName: owner.name,
+                  name: owner.subjects?.find(s => s.id === pending.subjectId)?.name || 'Backlog',
+                  nextTopic: pending.title
+                };
+                topic = pending.title;
+              }
+            } else {
+              topic = type === 'Backlog' ? 'Unfinished topics and backlog clearance' : 'Cumulative revision across enrolled courses';
+            }
+          } else if (blockIndex > 0 && blockIndex % 3 === 2) {
+            type = 'Revision';
+            topic = 'Active recall, PYQs and spaced revision';
           }
+          if (!subject && courseList.length) {
+            const c = courseList[blockIndex % courseList.length];
+            subject = { courseId: c.id, courseName: c.name, name: 'General Study', nextTopic: 'General syllabus study' };
+          }
+          if (!subject) break;
+          const duration = Math.min(slotMinutes, remaining);
+          blocks.push({
+            day: `Day ${d}`, scheduledDate: date,
+            time: `${toClock(clock)} - ${toClock(clock + duration)}`,
+            startTime: toClock(clock), endTime: toClock(clock + duration),
+            subject: subject.name || 'General Study', topic, type,
+            courseId: subject.courseId, courseName: subject.courseName,
+            durationHours: duration / 60
+          });
+          clock += duration;
+          remaining -= duration;
+          blockIndex++;
         }
       }
       return blocks;
     }
 
+    function isStudentAiPlan(plan, studentUid) {
+      if (!plan || plan.studentUid !== studentUid) return false;
+      return plan.globalMultiCoursePlan === true ||
+        ['AI Published', 'AI Fallback Generated'].includes(plan.status) ||
+        String(plan.source || '').toLowerCase().includes('ai generated');
+    }
+
     window.generateAIPlan = async () => {
-      // The student enters ONE total daily availability for every enrolled course.
-      const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon;
+      if (plannerGenerating) return;
+      const user = auth?.currentUser || currentUser;
+      if (!user?.uid || !db) {
+        showToast('Sign in to Firebase before generating a plan. Your enrolments and To-Do tasks must be loaded from your account.', 'error');
+        return;
+      }
+
+      const horizon = document.getElementById('planner-horizon')?.value || plannerHorizon || 'Weekly';
       const enteredHours = Number(document.getElementById('planner-hours')?.value);
-      const enrolledCourses = getEnrolledCourses();
-      if (!enrolledCourses.length) return showToast('Please enroll in at least one course first.', 'error');
+      if (!Number.isFinite(enteredHours) || enteredHours <= 0 || enteredHours > 14) {
+        showToast('Enter daily study availability between 0.5 and 14 hours.', 'error');
+        return;
+      }
 
       plannerGenerating = true;
       renderPlanner();
       lucide.createIcons();
+      try {
+        const uid = user.uid;
+        // Read authoritative data directly from RTDB; do not use the active course filter or stale local state.
+        const [userSnap, coursesSnap, queueSnap, mockTestsSnap] = await Promise.all([
+          get(ref(db, `studyflow/users/${uid}`)),
+          get(ref(db, 'studyflow/courses')),
+          get(query(ref(db, 'studyflow/reviewQueue'), orderByChild('studentUid'), equalTo(uid))),
+          get(ref(db, 'studyflow/mockTests'))
+        ]);
+        if (!userSnap.exists()) throw new Error('Your Firebase student profile could not be loaded.');
+        if (!coursesSnap.exists()) throw new Error('Course records could not be loaded from Firebase.');
+        const userData = userSnap.val() || {};
+        const freshProfile = userData.profile || {};
+        const enrolledIds = normalizeEnrolledCourseIds(freshProfile.enrolledCourses);
+        if (!enrolledIds.length) throw new Error('No saved course enrolments were found. Enrol in at least one course and try again.');
+        const courseData = coursesSnap.val() || {};
+        const allCourses = toArray(courseData);
+        const courseMap = new Map(allCourses.map(c => [String(c.id), c]));
+        const missing = enrolledIds.filter(id => !courseMap.has(String(id)));
+        if (missing.length) throw new Error(`Course records are missing for enrolled course ID(s): ${missing.join(', ')}. No plan was changed.`);
+        const enrolledCourses = enrolledIds.map(id => courseMap.get(String(id)));
+        // Read each course's own plan collection with a studentUid query, including courses
+        // the student may have since unenrolled from, without reading other students' plans.
+        const approvedEntries = await Promise.all(allCourses.map(async course => {
+          const snap = await get(query(
+            ref(db, `studyflow/courseApprovedPlans/${course.id}`),
+            orderByChild('studentUid'), equalTo(uid)
+          ));
+          return [String(course.id), snap.exists() ? (snap.val() || {}) : {}];
+        }));
+        const approvedRoot = Object.fromEntries(approvedEntries);
+        const dailyHours = enteredHours;
+        const freshTasks = toArray(userData.tasks).filter(t => !t.studentUid || t.studentUid === uid);
+        appState.tasks = freshTasks;
+        appState.sessions = toArray(userData.sessions);
+        const freshQueue = toArray(queueSnap.val());
 
-      const dailyHours = Number.isFinite(enteredHours) && enteredHours > 0
-        ? Math.min(14, Math.max(1, enteredHours))
-        : Math.min(14, Math.max(1, Number(appState.profile.dailyGoalHours) || 1));
-      appState.profile.dailyGoalHours = dailyHours;
-      plannerHorizon = horizon;
+        // Discover every prior AI plan for this student, regardless of course filter/enrolment changes.
+        const oldPlans = new Map();
+        freshQueue.filter(p => isStudentAiPlan(p, uid)).forEach(p => oldPlans.set(String(p.id), p));
+        Object.values(approvedRoot).forEach(coursePlans => {
+          Object.values(coursePlans || {}).forEach(p => {
+            if (isStudentAiPlan(p, uid)) oldPlans.set(String(p.id), p);
+          });
+        });
+        const oldPlanIds = new Set(oldPlans.keys());
+        const oldTasks = freshTasks.filter(t =>
+          t.completed !== true && t.planId && oldPlanIds.has(String(t.planId)) &&
+          (!t.studentUid || t.studentUid === uid)
+        );
 
-      const allBlocks = generateDeterministicSchedule(enrolledCourses, horizon, dailyHours);
-      const activeStudentUid = auth?.currentUser?.uid || currentUser?.uid || 'guest';
-      const newPlans = [];
-      const oldPlans = toArray(appState.reviewQueue).filter(p =>
-        enrolledCourses.some(c => c.id === p.courseId) && p.studentUid === activeStudentUid
-      );
-      const oldPlanIds = new Set(oldPlans.map(p => p.id));
-      const oldPlanTasks = toArray(appState.tasks).filter(t =>
-        enrolledCourses.some(c => c.id === t.courseId) &&
-        (oldPlanIds.has(t.planId) || String(t.id || '').startsWith('plan_'))
-      );
-
-      appState.tasks = toArray(appState.tasks).filter(t => !oldPlanTasks.some(old => old.id === t.id));
-      appState.reviewQueue = toArray(appState.reviewQueue).filter(p => !oldPlanIds.has(p.id));
-      for (const oldPlan of oldPlans) {
-        if (appState.courseApprovedPlans?.[oldPlan.courseId]) {
-          delete appState.courseApprovedPlans[oldPlan.courseId][oldPlan.id];
+        // Build a deterministic multi-course plan and linked To-Do tasks.
+        const blocks = generateDeterministicSchedule(enrolledCourses, horizon, dailyHours, freshTasks, toArray(mockTestsSnap.val()).filter(m => enrolledIds.includes(String(m.courseId))));
+        if (!blocks.length) throw new Error('No syllabus topics are available to schedule in the enrolled courses.');
+        const planId = `ai_${uid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const createdAt = new Date().toISOString();
+        const newPlans = [];
+        const newTasks = [];
+        for (const course of enrolledCourses) {
+          const courseBlocks = blocks.filter(b => String(b.courseId) === String(course.id));
+          if (!courseBlocks.length) continue;
+          const plan = {
+            id: `${planId}_${course.id}`, planGroupId: planId,
+            courseId: course.id, studentUid: uid, studentName: freshProfile.name || user.displayName || 'Student',
+            title: `AI ${horizon} Plan — ${dailyHours}h/day total across all enrolled courses`,
+            horizon, createdAt, status: 'AI Published', source: 'AI Generated Plan',
+            adminFeedback: '', submittedAt: Date.now(), approvedDate: TODAY,
+            timeoutSeconds: 0, blocks: courseBlocks,
+            totalDailyHours: dailyHours, globalMultiCoursePlan: true,
+            auditLog: [{ time: new Date().toLocaleTimeString(), event: `Global ${dailyHours}h/day limit distributed across ${enrolledCourses.length} enrolled courses.` }]
+          };
+          newPlans.push(plan);
+          courseBlocks.forEach((b, index) => {
+            const taskId = `task_${plan.id}_${index}`;
+            const subject = toArray(course.subjects).find(s => String(s.name).toLowerCase() === String(b.subject).toLowerCase());
+            newTasks.push({
+              id: taskId, studentUid: uid, planId: plan.id, planGroupId: planId,
+              courseId: course.id, courseName: course.name,
+              subjectId: subject?.id || '__OTHER__', subjectName: b.subject,
+              customSubjectName: subject ? '' : b.subject,
+              title: b.topic, topic: b.topic,
+              description: `${b.type} · ${b.time} · ${course.name}`,
+              category: b.type === 'Revision' ? 'Revision' : b.type === 'Backlog' ? 'Backlog' : b.type === 'Mock Test' ? 'Mock Test' : 'Study',
+              taskType: b.type, studyMethod: b.type,
+              scheduledDate: b.scheduledDate, deadline: b.scheduledDate,
+              startTime: b.startTime, endTime: b.endTime,
+              durationHours: b.durationHours, priority: b.type === 'Backlog' ? 'High' : 'Medium',
+              source: 'AI Generated Plan', aiGenerated: true,
+              completed: false, completedAt: null, completionStatus: 'Pending',
+              reminder: '', recurring: 'None'
+            });
+          });
         }
-      }
+        if (!newPlans.length || !newTasks.length) throw new Error('The schedule did not produce any course plans or tasks.');
 
-      for (const course of enrolledCourses) {
-        const courseBlocks = allBlocks.filter(b => b.courseId === course.id);
-        if (!courseBlocks.length) continue;
-        const plan = {
-          id: uid(), courseId: course.id, studentUid: activeStudentUid,
-          studentName: appState.profile.name || 'Student',
-          title: `${course.code} — AI ${horizon} Plan (${dailyHours}h total/day across all courses)`,
-          horizon, createdAt: new Date().toISOString(), status: 'AI Published',
-          adminFeedback: '', submittedAt: Date.now(), approvedDate: TODAY,
-          timeoutSeconds: 0, blocks: courseBlocks,
-          totalDailyHours: dailyHours, globalMultiCoursePlan: true,
-          auditLog: [{ time: new Date().toLocaleTimeString(),
-            event: `AI allocated the student's total ${dailyHours} daily hours across all enrolled courses.` }]
-        };
-        newPlans.push(plan);
-        appState.courseApprovedPlans[course.id] = appState.courseApprovedPlans[course.id] || {};
-        appState.courseApprovedPlans[course.id][plan.id] = plan;
-        const generated = buildTasksFromApprovedPlan(plan);
-        generated.forEach(t => { if (!appState.tasks.some(x => x.id === t.id)) appState.tasks.push(t); });
-      }
-      appState.reviewQueue.unshift(...newPlans);
-      plannerGenerating = false;
+        // One atomic RTDB multi-location update: old owned plans/tasks removed, new data written.
+        // Completed tasks and manually created tasks are deliberately not part of the deletion set.
+        const updates = {};
+        oldPlans.forEach(plan => {
+          updates[`studyflow/reviewQueue/${plan.id}`] = null;
+          if (plan.courseId) updates[`studyflow/courseApprovedPlans/${plan.courseId}/${plan.id}`] = null;
+        });
+        oldTasks.forEach(task => { updates[`studyflow/users/${uid}/tasks/${task.id}`] = null; });
+        updates[`studyflow/users/${uid}/profile/dailyGoalHours`] = dailyHours;
+        newPlans.forEach(plan => {
+          updates[`studyflow/reviewQueue/${plan.id}`] = plan;
+          updates[`studyflow/courseApprovedPlans/${plan.courseId}/${plan.id}`] = plan;
+        });
+        newTasks.forEach(task => { updates[`studyflow/users/${uid}/tasks/${task.id}`] = task; });
+        await update(ref(db), updates);
 
-      if (db && activeStudentUid !== 'guest') {
-        try {
-          await update(ref(db, `studyflow/users/${activeStudentUid}/profile`), { dailyGoalHours: dailyHours });
-          for (const oldPlan of oldPlans) {
-            await remove(ref(db, `studyflow/reviewQueue/${oldPlan.id}`));
-            await remove(ref(db, `studyflow/courseApprovedPlans/${oldPlan.courseId}/${oldPlan.id}`));
-          }
-          for (const oldTask of oldPlanTasks) {
-            await remove(ref(db, `studyflow/users/${activeStudentUid}/tasks/${oldTask.id}`));
-          }
-          for (const plan of newPlans) {
-            await set(ref(db, `studyflow/reviewQueue/${plan.id}`), plan);
-            await set(ref(db, `studyflow/courseApprovedPlans/${plan.courseId}/${plan.id}`), plan);
-          }
-          for (const task of appState.tasks.filter(t => newPlans.some(p => p.id === t.planId))) {
-            await set(ref(db, `studyflow/users/${activeStudentUid}/tasks/${task.id}`), task);
-          }
-          showToast(`One ${dailyHours}h/day schedule created across ${enrolledCourses.length} enrolled course(s).`, 'success');
-        } catch (error) {
-          console.error('Plan save failed:', error);
-          showToast(`Plan created locally, but Firebase rejected saving it: ${error.message || error}.`, 'error');
-        }
-      } else {
-        showToast(`One ${dailyHours}h/day schedule created across all enrolled courses. Sign in to sync it.`, 'warning');
+        // The multi-location update is atomic. Reflect that committed snapshot immediately;
+        // the realtime listeners will subsequently reconcile any concurrent server changes.
+        const removedPlanIds = new Set(oldPlans.keys());
+        appState.tasks = freshTasks.filter(t => !oldTasks.some(old => old.id === t.id)).concat(newTasks);
+        appState.reviewQueue = freshQueue.filter(p => p.studentUid === uid && !removedPlanIds.has(String(p.id))).concat(newPlans);
+        Object.values(appState.courseApprovedPlans || {}).forEach(coursePlans => {
+          Object.keys(coursePlans || {}).forEach(key => {
+            if (removedPlanIds.has(String(key))) delete coursePlans[key];
+          });
+        });
+        newPlans.forEach(plan => {
+          appState.courseApprovedPlans[plan.courseId] = appState.courseApprovedPlans[plan.courseId] || {};
+          appState.courseApprovedPlans[plan.courseId][plan.id] = plan;
+        });
+        appState.profile = { ...appState.profile, ...freshProfile, dailyGoalHours: dailyHours };
+        appState.courses = allCourses;
+        plannerHorizon = horizon;
+        showToast(`Replaced your previous AI plan. ${dailyHours}h/day is shared across ${enrolledCourses.length} enrolled course(s); ${newTasks.length} To-Do tasks saved.`, 'success');
+      } catch (error) {
+        console.error('Adaptive plan generation failed:', error);
+        showToast(`Plan was not generated: ${error.message || error}`, 'error');
+      } finally {
+        plannerGenerating = false;
+        renderCurrentTab();
+        lucide.createIcons();
       }
-      plannerGenerating = false;
-      renderCurrentTab();
     };
 
-    function getStatusBadge(status) {
+        function getStatusBadge(status) {
       const map = {
         'Pending Review': 'bg-amber-100 text-amber-800 border-amber-200',
         'Admin Approved': 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -3363,8 +3564,8 @@
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Daily Available Hours</label>
-                <input type="number" id="planner-hours" min="1" max="14" step="0.5" value="${appState.profile.dailyGoalHours || getEnrolledCourses().reduce((n, c) => Math.max(n, Number(c.dailyGoalHours) || 0), 0) || 1}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Total Daily Study Hours (All Courses)</label>
+                <input type="number" id="planner-hours" min="0.5" max="14" step="0.5" value="${appState.profile.dailyGoalHours || 3}" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl" />
               </div>
             </div>
             <button onclick="generateAIPlan()" ${plannerGenerating ? 'disabled' : ''} class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
