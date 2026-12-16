@@ -4496,8 +4496,12 @@ window.deleteStudentMockTest = async (mockId) => {
   const backlogPool = [];
   const normalTasks = toArray(taskSnapshot).filter(t => t && t.completed !== true);
 
+  // Topic identity must include the actual topic name as well as its ID.
+  // Some imported syllabi reuse IDs, so using ID alone silently collapsed
+  // different topic names and caused the same topic to appear repeatedly.
+  const normalizeTopicName = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
   const makeKey = (courseId, subjectId, topicId, topicName) =>
-    `${String(courseId)}::${String(subjectId)}::${String(topicId || topicName || '').trim().toLowerCase()}`;
+    `${String(courseId)}::${String(subjectId)}::${normalizeTopicName(topicName)}`;
 
   // Build a clean course/subject/topic inventory. Completed topics never enter the new-learning queue.
   for (const course of courseList) {
@@ -4511,11 +4515,16 @@ window.deleteStudentMockTest = async (mockId) => {
       const averageScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 75;
       const progress = Number(computeSubjectAutoProgress(subject)?.pct || 0);
       const topics = toArray(subject.topics);
+      const seenTopicNames = new Set();
 
       for (const topic of topics) {
-        const topicName = String(topic.name || topic.title || '').trim();
+        const topicName = String(typeof topic === 'string' ? topic : (topic.name || topic.title || topic.topicName || '')).replace(/\s+/g, ' ').trim();
         if (!topicName) continue;
-        const topicId = topic.id || topic.topicId || topicName;
+        const topicNameKey = normalizeTopicName(topicName);
+        // Do not create duplicate learning blocks for duplicate syllabus entries.
+        if (seenTopicNames.has(topicNameKey)) continue;
+        seenTopicNames.add(topicNameKey);
+        const topicId = (typeof topic === 'object' && (topic.id || topic.topicId)) || topicName;
         const key = makeKey(course.id, subject.id, topicId, topicName);
         if (topic.completed === true) {
           completedRevisionPool.push({
