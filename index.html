@@ -4479,72 +4479,112 @@ window.deleteStudentMockTest = async (mockId) => {
   const parseClock = value => {
     const match = String(value || '07:00').match(/^(\d{1,2}):(\d{2})$/);
     if (!match) return 7 * 60;
-    const h = Math.min(23, Math.max(0, Number(match[1])));
-    const m = Math.min(59, Math.max(0, Number(match[2])));
-    return h * 60 + m;
+    return Math.min(23, Math.max(0, Number(match[1]))) * 60 + Math.min(59, Math.max(0, Number(match[2])));
   };
   const startAt = parseClock(preferredStartTime);
   const BREAK_MINUTES = 10;
-  const usedTopicKeys = new Set();
-  const usedRevisionKeys = new Set();
-  const usedBacklogIds = new Set();
-
   const courseById = new Map(courseList.map(c => [String(c.id), c]));
-  const subjectByKey = new Map();
-  const subjectPool = [];
+  const subjectQueues = [];
   const completedRevisionPool = [];
   const backlogPool = [];
   const normalTasks = toArray(taskSnapshot).filter(t => t && t.completed !== true);
+  const normalizeName = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  const makeTopicKey = (courseId, subjectId, topicName) =>
+    `${String(courseId)}::${String(subjectId)}::${normalizeName(topicName)}`;
 
-  // Topic identity must include the actual topic name as well as its ID.
-  // Some imported syllabi reuse IDs, so using ID alone silently collapsed
-  // different topic names and caused the same topic to appear repeatedly.
-  const normalizeTopicName = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-  const makeKey = (courseId, subjectId, topicId, topicName) =>
-    `${String(courseId)}::${String(subjectId)}::${normalizeTopicName(topicName)}`;
+  // Convert a topic's own time field to minutes. If no topic-level time is supplied,
+  // divide the subject's target hours across its actual topic array.
+  const readTopicMinutes = (topic, subject, topicCount) => {
+    const obj = topic && typeof topic === 'object' ? topic : {};
+    const numericCandidates = [obj.estimatedMinutes, obj.durationMinutes, obj.studyMinutes, obj.timeMinutes, obj.minutes, obj.allocatedMinutes];
+    for (const value of numericCandidates) {
+      const n = Number(value);
+      if (Number.isFinite(n) && n > 0) return Math.max(15, Math.round(n));
+    }
+    const hourCandidates = [obj.durationHours, obj.estimatedHours, obj.studyHours, obj.hours];
+    for (const value of hourCandidates) {
+      const n = Number(value);
+      if (Number.isFinite(n) && n > 0) return Math.max(15, Math.round(n * 60));
+    }
+    const timeText = String(obj.studyTime || obj.estimatedTime || obj.duration || obj.time || '').trim().toLowerCase();
+    if (timeText) {
+      const h = timeText.match(/(\d+(?:\.\d+)?)\s*h/);
+      const m = timeText.match(/(\d+(?:\.\d+)?)\s*m/);
+      if (h || m) return Math.max(15, Math.round((h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0)));
+      if (/^\d+(?:\.\d+)?$/.test(timeText)) return Math.max(15, Math.round(Number(timeText)));
+    }
+    const subjectHours = Number(subject.targetTotalHours || subject.totalHours || subject.estimatedHours || 0);
+    if (subjectHours > 0 && topicCount > 0) return Math.max(25, Math.round(subjectHours * 60 / topicCount));
+    const difficulty = String(obj.difficulty || subject.difficulty || '').toLowerCase();
+    return difficulty === 'high' ? 60 : difficulty === 'low' ? 30 : 45;
+  };
 
-  // Build a clean course/subject/topic inventory. Completed topics never enter the new-learning queue.
+  // Build one independent topic array for every subject. The subject-selection
+  // policy remains fair/priority-aware; only the topic is taken from that subject's queue.
   for (const course of courseList) {
     for (const subject of toArray(course.subjects)) {
-      const subjectKey = `${String(course.id)}::${String(subject.id)}`;
-      subjectByKey.set(subjectKey, { course, subject });
+      const rawTopics = toArray(subject.topics);
+      const topicArray = [];
+      const seenNames = new Set();
+      for (const rawTopic of rawTopics) {
+        const topicName = String(typeof rawTopic === 'string' ? rawTopic : (rawTopic?.name || rawTopic?.title || rawTopic?.topicName || rawTopic?.topic || '')).replace(/\s+/g, ' ').trim();
+        if (!topicName) continue;
+        const nameKey = normalizeName(topicName);
+        if (seenNames.has(nameKey)) continue;
+        seenNames.add(nameKey);
+        const topicId = typeof rawTopic === 'object' ? (rawTopic.id || rawTopic.topicId || topicName) : topicName;
+        const completed = typeof rawTopic === 'object' && (rawTopic.completed === true || String(rawTopic.status || '').toLowerCase() === 'completed');
+        topicArray.push({
+          courseId: course.id,
+          courseName: course.name,
+          subjectId: subject.id,
+          subjectName: subject.name,
+          topicId,
+          topicName,
+          key: makeTopicKey(course.id, subject.id, topicName),
+          studyMinutes: 0,
+          difficulty: Number(rawTopic?.difficulty || 0),
+          priority: Number(rawTopic?.priority || 0),
+          completed
+        });
+      }
+      topicArray.forEach(item => {
+        const raw = rawTopics.find(t => normalizeName(typeof t === 'string' ? t : (t?.name || t?.title || t?.topicName || t?.topic)) === normalizeName(item.topicName));
+        item.studyMinutes = readTopicMinutes(raw, subject, topicArray.length);
+      });
+      if (!topicArray.length) continue;
+
       const relatedTasks = toArray(taskSnapshot).filter(t =>
         String(t.courseId) === String(course.id) && String(t.subjectId) === String(subject.id)
       );
       const scores = relatedTasks.map(t => Number(t.quizScore)).filter(n => Number.isFinite(n) && n >= 0 && n <= 100);
       const averageScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 75;
       const progress = Number(computeSubjectAutoProgress(subject)?.pct || 0);
-      const topics = toArray(subject.topics);
-      const seenTopicNames = new Set();
-
-      for (const topic of topics) {
-        const topicName = String(typeof topic === 'string' ? topic : (topic.name || topic.title || topic.topicName || '')).replace(/\s+/g, ' ').trim();
-        if (!topicName) continue;
-        const topicNameKey = normalizeTopicName(topicName);
-        // Do not create duplicate learning blocks for duplicate syllabus entries.
-        if (seenTopicNames.has(topicNameKey)) continue;
-        seenTopicNames.add(topicNameKey);
-        const topicId = (typeof topic === 'object' && (topic.id || topic.topicId)) || topicName;
-        const key = makeKey(course.id, subject.id, topicId, topicName);
-        if (topic.completed === true) {
-          completedRevisionPool.push({
-            courseId: course.id, courseName: course.name, subjectId: subject.id,
-            subjectName: subject.name, topicId, topicName, progress, averageScore,
-            key, priority: Number(topic.priority || 0) + (100 - averageScore) + (100 - progress) * 0.15
-          });
-        } else {
-          subjectPool.push({
-            courseId: course.id, courseName: course.name, subjectId: subject.id,
-            subjectName: subject.name, topicId, topicName, progress, averageScore,
-            key, difficulty: Number(topic.difficulty || 0),
-            priority: Number(topic.priority || 0) + (100 - averageScore) * 0.65 + (100 - progress) * 0.35
-          });
-        }
-      }
+      const queue = topicArray.filter(t => !t.completed);
+      topicArray.filter(t => t.completed).forEach(t => completedRevisionPool.push({
+        ...t, progress, averageScore,
+        priority: t.priority + (100 - averageScore) + (100 - progress) * 0.15
+      }));
+      if (queue.length) subjectQueues.push({
+        courseId: course.id, subjectId: subject.id, subjectName: subject.name,
+        progress, averageScore,
+        priority: (100 - averageScore) * 0.65 + (100 - progress) * 0.35,
+        topics: queue,
+        cursor: 0
+      });
     }
   }
 
-  // Backlog is based on real unfinished/overdue/failed tasks, not merely a subject's task count.
+  // Existing manually-created pending tasks that match a syllabus topic are not duplicated.
+  const manuallyPendingTopicKeys = new Set(normalTasks.filter(t =>
+    t.aiGenerated !== true && t.source !== 'AI Generated Plan'
+  ).map(t => makeTopicKey(t.courseId, t.subjectId, t.topic || t.title || t.topicName)));
+  for (const queue of subjectQueues) {
+    queue.topics = queue.topics.filter(t => !manuallyPendingTopicKeys.has(t.key));
+  }
+
+  // Build actual backlog tasks from overdue, failed, skipped or explicitly backlogged work.
+  const usedBacklogIds = new Set();
   for (const task of normalTasks) {
     const dueDate = String(task.scheduledDate || task.deadline || '');
     const score = Number(task.quizScore);
@@ -4554,7 +4594,6 @@ window.deleteStudentMockTest = async (mockId) => {
       String(task.completionStatus || '').toLowerCase().includes('failed');
     const isOverdue = !!dueDate && dueDate < TODAY;
     if (!isExplicitBacklog && !isOverdue && !isFailedQuiz) continue;
-
     const course = courseById.get(String(task.courseId));
     if (!course) continue;
     const subject = toArray(course.subjects).find(s => String(s.id) === String(task.subjectId)) || null;
@@ -4563,95 +4602,71 @@ window.deleteStudentMockTest = async (mockId) => {
     if (usedBacklogIds.has(id)) continue;
     usedBacklogIds.add(id);
     backlogPool.push({
-      taskId: task.id || id,
-      courseId: course.id,
-      courseName: course.name,
+      taskId: task.id || id, courseId: course.id, courseName: course.name,
       subjectId: subject?.id || task.subjectId || '__OTHER__',
       subjectName: subject?.name || task.subjectName || task.customSubjectName || 'General Study',
-      topicId: task.topicId || task.id || title,
-      topicName: title,
-      type: 'Backlog',
-      priority: (isOverdue ? 100 : 0) + (isExplicitBacklog ? 50 : 0) + (isFailedQuiz ? 40 : 0) + (Number(task.priority === 'High') * 10),
+      topicId: task.topicId || task.id || title, topicName: title,
+      priority: (isOverdue ? 100 : 0) + (isExplicitBacklog ? 50 : 0) + (isFailedQuiz ? 40 : 0) + (task.priority === 'High' ? 10 : 0),
       originalTask: task
     });
   }
 
-  // Sort deterministically by real priority, then name for stable output.
-  const sortPriority = (a, b) => b.priority - a.priority ||
-    String(a.subjectName).localeCompare(String(b.subjectName)) ||
-    String(a.topicName).localeCompare(String(b.topicName));
-  subjectPool.sort(sortPriority);
+  const sortPriority = (a, b) => b.priority - a.priority || String(a.topicName).localeCompare(String(b.topicName));
   backlogPool.sort(sortPriority);
   completedRevisionPool.sort(sortPriority);
+  let backlogCursor = 0;
+  let revisionCursor = 0;
+  const usedRevisionKeys = new Set();
 
   const addBlock = (date, dayNumber, item, type, duration, clock) => {
     const startTime = toClock(clock);
     const endTime = toClock(clock + duration);
     blocks.push({
-      day: `Day ${dayNumber}`,
-      scheduledDate: date,
-      time: `${startTime} - ${endTime}`,
-      startTime,
-      endTime,
-      subject: item.subjectName || 'General Study',
-      topic: item.topicName,
-      topicId: item.topicId || '',
-      type,
-      courseId: item.courseId,
-      courseName: item.courseName,
+      day: `Day ${dayNumber}`, scheduledDate: date,
+      time: `${startTime} - ${endTime}`, startTime, endTime,
+      subject: item.subjectName || 'General Study', topic: item.topicName,
+      topicId: item.topicId || '', type,
+      courseId: item.courseId, courseName: item.courseName,
       durationHours: duration / 60,
       ...(item.taskId ? { sourceTaskId: item.taskId } : {})
     });
   };
-
-  let backlogCursor = 0;
-  let revisionCursor = 0;
 
   for (let d = 1; d <= numDays; d++) {
     const date = addDays(TODAY, d - 1);
     const isSunday = new Date(`${date}T12:00:00`).getDay() === 0;
     let remaining = totalStudyMinutes;
     let clock = startAt;
-    let sessionIndex = 0;
     const subjectUseToday = new Map();
 
-    // Sunday is deliberately restricted to backlog and revision. No new syllabus topics or mocks.
+    // Sunday: backlog first, then revision of genuinely completed syllabus topics.
     if (isSunday) {
       while (remaining >= 25) {
         let item = null;
         let type = 'Backlog';
-        if (backlogCursor < backlogPool.length) {
-          item = backlogPool[backlogCursor++];
-          if (item.originalTask) usedBacklogIds.add(String(item.taskId));
-        } else if (completedRevisionPool.some(t => !usedRevisionKeys.has(t.key))) {
-          item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key));
-          usedRevisionKeys.add(item.key);
-          revisionCursor++;
-          type = 'Revision';
-        } else {
-          break;
+        if (backlogCursor < backlogPool.length) item = backlogPool[backlogCursor++];
+        else {
+          item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key)) || null;
+          if (item) { usedRevisionKeys.add(item.key); type = 'Revision'; revisionCursor++; }
         }
-        const duration = Math.min(50, remaining);
+        if (!item) break;
+        const duration = Math.min(60, remaining, Math.max(25, Number(item.studyMinutes || 45)));
         addBlock(date, d, item, type, duration, clock);
         remaining -= duration;
         clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
-        sessionIndex++;
       }
       continue;
     }
 
-    // Weekdays: scheduled mocks, then new syllabus topics. Backlog is reserved for Sunday.
-    const dueMocks = toArray(mockTests).filter(m =>
-      String(m.scheduledDate || '') === date && courseById.has(String(m.courseId))
-    );
+    // Preserve scheduled mock tests and the existing subject rotation policy.
+    const dueMocks = toArray(mockTests).filter(m => String(m.scheduledDate || '') === date && courseById.has(String(m.courseId)));
     for (const mock of dueMocks) {
       if (remaining < 25) break;
       const owner = courseById.get(String(mock.courseId));
       const mockSubject = toArray(owner?.subjects).find(s => String(s.id) === String(mock.subjectId));
       const item = {
         courseId: owner.id, courseName: owner.name,
-        subjectId: mockSubject?.id || '__OTHER__',
-        subjectName: mockSubject?.name || 'Full Syllabus',
+        subjectId: mockSubject?.id || '__OTHER__', subjectName: mockSubject?.name || 'Full Syllabus',
         topicId: '', topicName: mock.name || 'Scheduled Mock Test'
       };
       const duration = Math.min(60, remaining);
@@ -4661,39 +4676,40 @@ window.deleteStudentMockTest = async (mockId) => {
     }
 
     while (remaining >= 25) {
-      let item = null;
-      let type = 'Study';
-      // Rotate fairly across subjects while giving weaker subjects a higher priority.
-      const availableTopics = subjectPool.filter(t => !usedTopicKeys.has(t.key));
-      if (availableTopics.length) {
-        availableTopics.sort((a, b) => {
-          const aCount = subjectUseToday.get(`${a.courseId}::${a.subjectId}`) || 0;
-          const bCount = subjectUseToday.get(`${b.courseId}::${b.subjectId}`) || 0;
-          return aCount - bCount || b.priority - a.priority ||
-            String(a.subjectName).localeCompare(String(b.subjectName));
-        });
-        item = availableTopics[0];
-        usedTopicKeys.add(item.key);
-        const subjectKey = `${item.courseId}::${item.subjectId}`;
-        subjectUseToday.set(subjectKey, (subjectUseToday.get(subjectKey) || 0) + 1);
-      } else {
-        // Once all new topics are allocated, use only previously completed topics for revision.
-        item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key));
-        if (item) {
-          usedRevisionKeys.add(item.key);
-          type = 'Revision';
-        }
-      }
-      if (!item) break;
-      const difficulty = Number(item.difficulty || item.originalTask?.difficulty || 0);
-      const duration = Math.min(difficulty >= 4 ? 60 : difficulty >= 3 ? 50 : 45, remaining);
-      addBlock(date, d, item, type, duration, clock);
+      // Select subject using the same fair rotation: least-used subject today first,
+      // then weaker-subject priority. The topic is the next unused item in that subject's array.
+      const availableSubjects = subjectQueues.filter(q => q.cursor < q.topics.length);
+      if (!availableSubjects.length) break;
+      availableSubjects.sort((a, b) => {
+        const aCount = subjectUseToday.get(`${a.courseId}::${a.subjectId}`) || 0;
+        const bCount = subjectUseToday.get(`${b.courseId}::${b.subjectId}`) || 0;
+        return aCount - bCount || b.priority - a.priority || String(a.subjectName).localeCompare(String(b.subjectName));
+      });
+      const selectedSubject = availableSubjects[0];
+      const item = selectedSubject.topics[selectedSubject.cursor++];
+      const subjectKey = `${selectedSubject.courseId}::${selectedSubject.subjectId}`;
+      subjectUseToday.set(subjectKey, (subjectUseToday.get(subjectKey) || 0) + 1);
+
+      // Allocate the topic's own planned time, not a fixed 30-minute placeholder.
+      const requestedMinutes = Math.max(25, Number(item.studyMinutes) || 45);
+      const duration = Math.min(requestedMinutes, remaining);
+      addBlock(date, d, item, 'Study', duration, clock);
       remaining -= duration;
       clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
-      sessionIndex++;
+    }
+
+    // When all new topics are exhausted, schedule revision only from completed topics.
+    while (remaining >= 25) {
+      const item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key));
+      if (!item) break;
+      usedRevisionKeys.add(item.key);
+      const duration = Math.min(45, remaining);
+      addBlock(date, d, item, 'Revision', duration, clock);
+      remaining -= duration;
+      clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
+      revisionCursor++;
     }
   }
-
   return blocks;
 }
 
