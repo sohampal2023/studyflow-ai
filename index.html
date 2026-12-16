@@ -863,6 +863,7 @@ async function startRealtimeSync(user) {
         appState.profile = { ...appState.profile, ...data.profile };
       }
       appState.tasks = toArray(data.tasks);
+await autoTransferSkippedToNearestSunday();
       appState.submissions = toArray(data.submissions);
       appState.sessions = toArray(data.sessions);
       appState.mockMarks = data.mockMarks || {};
@@ -2651,38 +2652,35 @@ window.toggleTaskComplete = async (taskId) => {
     };
 
     window.confirmDayEndMove = async () => {
-      const pending = getCourseTasks().filter(t => t.scheduledDate === TODAY && !t.completed)
-        .sort((a,b) => (a.startTime || '').localeCompare(b.startTime || ''));
-      if (!pending.length) { closeCustomModal(); dayEndReview(); return; }
-      const dailyCap = Math.max(0.5, Number(appState.profile?.dailyGoalHours) || 6);
-      const minutes = t => Math.max(30, Number(t.durationHours || (t.durationMinutes ? t.durationMinutes/60 : 1)) * 60);
-      const dateMinutes = (date, currentTask) => getCourseTasks().filter(t => t.scheduledDate === date && t !== currentTask).reduce((sum,t) => sum + (t.completed ? 0 : minutes(t)), 0);
-      let cursor = TODAY;
-      try {
-        for (const task of pending) {
-          const need = minutes(task);
-          if (need > dailyCap * 60) throw new Error(`Task '${task.title}' exceeds the daily study-hour limit and needs manual adjustment.`);
-          let attempts = 0;
-          do {
-            cursor = nextStudyDate(cursor, 1);
-            attempts++;
-            if (attempts > 366) throw new Error('Could not find available study dates within one year.');
-          } while (dateMinutes(cursor, task) + need > dailyCap * 60);
-          task.scheduledDate = cursor;
-          task.deadline = cursor;
-          task.category = 'Backlog';
-          task.priority = 'High';
-          task.source = task.source || 'Day End Compensation';
-          task.description = [task.description, 'Moved forward by Day End Review as unfinished compensation work.'].filter(Boolean).join(' ');
-          await saveTaskItemToRTDB(task);
-        }
-        closeCustomModal(); renderCurrentTab();
-        showToast(`${pending.length} unfinished task(s) moved to future study days.`, 'success');
-      } catch (err) {
-        showToast('Day End rescheduling stopped: ' + err.message, 'error');
-        renderCurrentTab();
+  const pending = getCourseTasks().filter(t => t.scheduledDate === TODAY && !t.completed);
+  if (!pending.length) { closeCustomModal(); dayEndReview(); return; }
+
+  const isTodaySunday = new Date(TODAY + 'T12:00:00').getDay() === 0;
+  const targetSunday = getNearestSunday(TODAY, !isTodaySunday);
+
+  try {
+    for (const task of pending) {
+      if (!task.originalScheduledDate) {
+        task.originalScheduledDate = task.scheduledDate;
       }
-    };
+      task.scheduledDate = targetSunday;
+      task.deadline = targetSunday;
+      task.skipped = true;
+      task.category = 'Backlog';
+      task.priority = 'High';
+      task.completionStatus = `Skipped (${task.originalScheduledDate}) — Transferred to Sunday`;
+      task.source = 'Auto-Transferred (Sunday)';
+      task.description = [task.description, `Moved by Day End Review to nearest Sunday (${targetSunday}).`].filter(Boolean).join(' ');
+      await saveTaskItemToRTDB(task);
+    }
+    closeCustomModal();
+    renderCurrentTab();
+    showToast(`${pending.length} unfinished task(s) marked skipped and transferred to Sunday (${targetSunday}).`, 'success');
+  } catch (err) {
+    showToast('Day End transfer failed: ' + err.message, 'error');
+    renderCurrentTab();
+  }
+};
 
     function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function openSubmissionModal(taskId) {
@@ -3218,6 +3216,11 @@ window.renderFilteredQuestionList = () => {
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button onclick="editCBTQuestion('${q.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px]">Edit</button>
+          ${!t.completed && !isPenalty ? `
+  <button onclick="skipTaskToNearestSunday('${t.id}')" class="px-2 py-1 text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg" title="Mark Skipped & Move to Nearest Sunday">
+    Skip → Sun
+  </button>
+` : ''}
           <button onclick="deleteCBTQuestion('${q.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px]">Delete</button>
         </div>
       </div>
@@ -3267,7 +3270,78 @@ window.deleteCBTQuestion = async (questionId) => {
   showToast('CBT question deleted from Firebase.', 'info');
   renderFilteredQuestionList();
 };
+function getNearestSunday(baseDateStr = TODAY, allowSameDay = true) {
+  let d = allowSameDay ? baseDateStr : addDays(baseDateStr, 1);
+  while (new Date(d + 'T12:00:00').getDay() !== 0) {
+    d = addDays(d, 1);
+  }
+  return d;
+}
 
+let isAutoTransferringSunday = false;
+
+async function autoTransferSkippedToNearestSunday() {
+  if (isAutoTransferringSunday || isAdmin) return;
+  const overdue = getCourseTasks().filter(t =>
+    !t.completed &&
+    t.scheduledDate &&
+    t.scheduledDate < TODAY
+  );
+  if (!overdue.length) return;
+
+  isAutoTransferringSunday = true;
+  try {
+    // If today is Sunday, overdue tasks from earlier days move to today; otherwise to the upcoming Sunday
+    const targetSunday = getNearestSunday(TODAY, true);
+    let movedCount = 0;
+
+    for (const task of overdue) {
+      if (!task.originalScheduledDate) {
+        task.originalScheduledDate = task.scheduledDate;
+      }
+      task.scheduledDate = targetSunday;
+      task.deadline = targetSunday;
+      task.skipped = true;
+      task.category = 'Backlog';
+      task.priority = 'High';
+      task.completionStatus = `Skipped (${task.originalScheduledDate}) — Transferred to Sunday`;
+      task.source = 'Auto-Transferred (Sunday)';
+      if (!String(task.description || '').includes('Auto-transferred to nearest Sunday')) {
+        task.description = [task.description, `Auto-transferred to nearest Sunday (${targetSunday}) from ${task.originalScheduledDate}.`].filter(Boolean).join(' ');
+      }
+      await saveTaskItemToRTDB(task);
+      movedCount++;
+    }
+
+    if (movedCount > 0) {
+      showToast(`${movedCount} uncompleted/skipped task(s) automatically transferred to Sunday (${targetSunday}).`, 'warning');
+    }
+  } finally {
+    isAutoTransferringSunday = false;
+  }
+}
+
+window.skipTaskToNearestSunday = async (taskId) => {
+  const task = appState.tasks.find(t => t.id === taskId);
+  if (!task || task.completed) return;
+
+  const isTaskOnSunday = new Date((task.scheduledDate || TODAY) + 'T12:00:00').getDay() === 0;
+  const targetSunday = getNearestSunday(task.scheduledDate >= TODAY ? task.scheduledDate : TODAY, !isTaskOnSunday);
+
+  if (!task.originalScheduledDate) {
+    task.originalScheduledDate = task.scheduledDate;
+  }
+  task.scheduledDate = targetSunday;
+  task.deadline = targetSunday;
+  task.skipped = true;
+  task.category = 'Backlog';
+  task.priority = 'High';
+  task.completionStatus = `Skipped (${task.originalScheduledDate}) — Transferred to Sunday`;
+  task.source = 'Auto-Transferred (Sunday)';
+  await saveTaskItemToRTDB(task);
+  showToast(`"${task.title}" marked as skipped and transferred to Sunday (${targetSunday}).`, 'info');
+  renderCurrentTab();
+};
 window.saveSingleCBTQuestion = async () => {
   if (!requireAdmin("create or edit CBT questions")) return;
   const course = appState.courses.find(c => c.id === document.getElementById('qb-course')?.value);
@@ -4333,15 +4407,18 @@ window.importQuestionCSV = async () => {
       };
 
       for (let d = 1; d <= numDays; d++) {
-        const date = addDays(TODAY, d - 1);
-        const isSunday = new Date(date + 'T12:00:00').getDay() === 0;
-        let remaining = totalMinutes;
-        let clock = 9 * 60;
-        let blockIndex = 0;
-        const enrolledIds = new Set(courseList.map(c => String(c.id)));
-        const dueMock = !isSunday ? toArray(mockTests).find(m =>
-          enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
-        ) : null;
+  const date = addDays(TODAY, d - 1);
+  const isSunday = new Date(date + 'T12:00:00').getDay() === 0;
+  // Keep Sundays completely blank by default
+  if (isSunday) continue;
+
+  let remaining = totalMinutes;
+  let clock = 9 * 60;
+  let blockIndex = 0;
+  const enrolledIds = new Set(courseList.map(c => String(c.id)));
+  const dueMock = toArray(mockTests).find(m =>
+    enrolledIds.has(String(m.courseId)) && String(m.scheduledDate || '') === date
+  ); null;
         while (remaining >= slotMinutes) {
           let subject = chooseCourseSubject();
           let type = 'Study';
