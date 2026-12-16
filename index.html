@@ -2558,12 +2558,28 @@ window.exportAllQuestionsCSV = () => {
       renderTodo();
       lucide.createIcons();
     };
-
-    window.toggleTaskComplete = async (taskId) => {
+window.toggleTaskComplete = async (taskId) => {
   const task = appState.tasks.find(t => t.id === taskId);
   if (!task) return;
 
+  const isRevisionTask =
+    task.category === 'Revision' ||
+    task.taskType === 'Revision' ||
+    task.studyMethod === 'Revision & Notes' ||
+    Boolean(task.topicParentId) ||
+    String(task.title || '').toLowerCase().startsWith('spaced revision:');
+
   if (task.completed) {
+    if (isRevisionTask) {
+      task.completed = false;
+      task.completedAt = null;
+      task.completionStatus = 'Pending';
+      await saveTaskItemToRTDB(task);
+      renderCurrentTab();
+      showToast('Revision task marked as pending.', 'info');
+      return;
+    }
+
     openCustomModal(`
       <div class="space-y-4">
         <div>
@@ -2579,6 +2595,18 @@ window.exportAllQuestionsCSV = () => {
     return;
   }
 
+  // Revision tasks complete directly without evidence upload or CBT
+  if (isRevisionTask) {
+    task.completed = true;
+    task.completedAt = TODAY;
+    task.completionStatus = 'Revision Completed';
+    await saveTaskItemToRTDB(task);
+    renderCurrentTab();
+    showToast('Revision task completed! No CBT required for revision.', 'success');
+    return;
+  }
+
+  // Regular study tasks require evidence submission + topic CBT
   task.completed = false;
   task.completedAt = null;
   task.completionStatus = 'Awaiting evidence';
@@ -2586,7 +2614,6 @@ window.exportAllQuestionsCSV = () => {
   renderCurrentTab();
   openSubmissionModal(taskId);
 };
-
     window.confirmUndoTask = async (taskId) => {
       const task = appState.tasks.find(t => t.id === taskId);
       if (!task) return;
