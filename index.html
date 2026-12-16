@@ -4426,45 +4426,45 @@ window.deleteStudentMockTest = async (mockId) => {
     };
 
     window.saveMockTestResult = async (e, mockId) => {
-      e.preventDefault();
-      const m = appState.mockTests.find(x => x.id === mockId);
-      if (!m) return;
+  e.preventDefault();
+  const m = getAllVisibleMockTests().find(x => x.id === mockId);
+  if (!m) return;
 
-      const totalQn = Math.max(1, Number(document.getElementById('mr-total-qn').value) || 0);
-      const attemptedQn = Number(document.getElementById('mr-att-qn').value) || 0;
-      if (attemptedQn > totalQn) {
-        return showToast("Attempted questions cannot exceed Total questions.", "error");
-      }
-      const fullMarks = Math.max(1, Number(document.getElementById('mr-full-marks').value) || 1);
-      const marksObtained = Number(document.getElementById('mr-marks').value) || 0;
-      const accuracyPct = Math.min(100, Math.max(0, Number(document.getElementById('mr-acc').value) || 0));
+  const totalQn = Math.max(1, Number(document.getElementById('mr-total-qn').value) || 0);
+  const attemptedQn = Number(document.getElementById('mr-att-qn').value) || 0;
+  if (attemptedQn > totalQn) {
+    return showToast("Attempted questions cannot exceed Total questions.", "error");
+  }
+  const fullMarks = Math.max(1, Number(document.getElementById('mr-full-marks').value) || 1);
+  const marksObtained = Number(document.getElementById('mr-marks').value) || 0;
+  const accuracyPct = Math.min(100, Math.max(0, Number(document.getElementById('mr-acc').value) || 0));
 
-      const skippedQn = Math.max(0, totalQn - attemptedQn);
-      const correctQn = Math.round((accuracyPct / 100) * attemptedQn);
-      const incorrectQn = Math.max(0, attemptedQn - correctQn);
-      const scorePct = Math.round((marksObtained / fullMarks) * 1000) / 10;
+  const skippedQn = Math.max(0, totalQn - attemptedQn);
+  const correctQn = Math.round((accuracyPct / 100) * attemptedQn);
+  const incorrectQn = Math.max(0, attemptedQn - correctQn);
+  const scorePct = Math.round((marksObtained / fullMarks) * 1000) / 10;
 
-      const entry = {
-        mockId: m.id,
-        courseId: m.courseId,
-        totalQn,
-        attemptedQn,
-        skippedQn,
-        correctQn,
-        incorrectQn,
-        fullMarks,
-        marksObtained,
-        scorePct,
-        accuracyPct,
-        submittedAt: TODAY
-      };
+  const entry = {
+    mockId: m.id,
+    courseId: m.courseId,
+    totalQn,
+    attemptedQn,
+    skippedQn,
+    correctQn,
+    incorrectQn,
+    fullMarks,
+    marksObtained,
+    scorePct,
+    accuracyPct,
+    submittedAt: TODAY
+  };
 
-      appState.mockMarks[m.id] = entry;
-      await saveMockMarkItemToRTDB(entry);
-      closeCustomModal();
-      showToast(`Saved marks for "${m.name}": ${skippedQn} skipped, ${incorrectQn} incorrect calculated.`, "success");
-      renderCurrentTab();
-    };
+  appState.mockMarks[m.id] = entry;
+  await saveMockMarkItemToRTDB(entry);
+  closeCustomModal();
+  showToast(`Saved marks for "${m.name}": ${skippedQn} skipped, ${incorrectQn} incorrect calculated.`, "success");
+  renderCurrentTab();
+};
 
     // =========================================================================
     // 12. MODULE 5: AI ADAPTIVE STUDY PLANNER (SUBMITS TO ADMIN REVIEW QUEUE)
