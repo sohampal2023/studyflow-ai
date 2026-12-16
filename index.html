@@ -664,7 +664,7 @@
   <!-- Firebase + Application Logic (Strictly pure JS inside module — zero HTML comments) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getDatabase, ref, set, get, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getDatabase, ref, set, get, update, remove, onValue, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
     import {
       getAuth,
       signInWithEmailAndPassword,
@@ -1383,12 +1383,16 @@
       }));
 
       // 5. Live Review Queue Listener (Admin sees all; Student sees own requests)
-      activeListeners.push(onValue(ref(db, 'studyflow/reviewQueue'), (snap) => {
+      const reviewQueueRef = isAdmin
+        ? ref(db, 'studyflow/reviewQueue')
+        : query(ref(db, 'studyflow/reviewQueue'), orderByChild('studentUid'), equalTo(user.uid));
+      activeListeners.push(onValue(reviewQueueRef, (snap) => {
         const allReqs = snap.exists() ? toArray(snap.val()) : [];
-        appState.reviewQueue = isAdmin
-          ? allReqs
-          : allReqs.filter(r => r.studentUid === user.uid);
+        appState.reviewQueue = allReqs;
         renderCurrentTab();
+      }, (error) => {
+        console.error('Review queue read failed:', error);
+        showToast('Could not load your plan history. Check Firebase reviewQueue read rules.', 'warning');
       }));
 
       // 6. Admin-Only All Students Monitor
@@ -3230,59 +3234,17 @@
       course.dailyGoalHours = dailyHours;
       plannerHorizon = horizon;
 
-      let blocks = null;
-      try {
-        const apiKey = "";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const prompt = `Create a ${horizon} academic study schedule for course "${course.name}" (${course.code}) with ${dailyHours} hours/day available and ${course.focusTargetPct || 90}% focus target.
-Subjects with auto-calculated syllabus progress: ${JSON.stringify(courseSubjects.map(s => ({ name: s.name, autoSyllabusPct: computeSubjectAutoProgress(s).pct, difficulty: s.difficulty, targetWeeklyHours: s.targetWeeklyHours, examTitle: s.examTitle, examDate: s.examDate })))}.
-Important: Do NOT invent mock test names (only Admin schedules mock tests). Focus on Study and Revision blocks.`;
-
-        const payload = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  day: { type: "STRING" },
-                  time: { type: "STRING" },
-                  subject: { type: "STRING" },
-                  topic: { type: "STRING" },
-                  type: { type: "STRING" }
-                },
-                required: ["day", "time", "subject", "topic", "type"]
-              }
-            }
-          }
-        };
-
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) blocks = JSON.parse(txt);
-        }
-      } catch (err) {
-        console.warn("Gemini API fallback used:", err);
-      }
-
-      if (!blocks || !Array.isArray(blocks) || blocks.length === 0) {
-        blocks = generateDeterministicSchedule(course, horizon, dailyHours);
-      }
+      // Use the deterministic local scheduler as the stable baseline.
+      // The previous direct Gemini request used an empty API key in the browser,
+      // returned 403, and could make generated plans inconsistent.
+      const blocks = generateDeterministicSchedule(course, horizon, dailyHours);
 
       // A newly generated plan replaces the previous generated plan for this
       // course. Keep manually-created tasks, but remove every task tied to an
       // older plan and remove those old plans from the student's plan history.
+      const activeStudentUid = auth?.currentUser?.uid || currentUser?.uid || 'guest';
       const oldCoursePlans = toArray(appState.reviewQueue).filter(p =>
-        p.courseId === course.id &&
-        (!p.studentUid || p.studentUid === (currentUser ? currentUser.uid : 'guest'))
+        p.courseId === course.id && p.studentUid === activeStudentUid
       );
       const oldPlanIds = new Set(oldCoursePlans.map(p => p.id));
       const oldPlanTasks = toArray(appState.tasks).filter(t =>
@@ -3299,7 +3261,7 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       const newPlan = {
         id: uid(),
         courseId: course.id,
-        studentUid: currentUser ? currentUser.uid : 'guest',
+        studentUid: (auth?.currentUser?.uid || currentUser?.uid || 'guest'),
         studentName: appState.profile.name || 'Student',
         title: `${course.code} — AI ${horizon} Plan (${dailyHours}h/day)`,
         horizon,
@@ -3322,21 +3284,30 @@ Important: Do NOT invent mock test names (only Admin schedules mock tests). Focu
       generated.forEach(t => { if (!appState.tasks.some(x => x.id === t.id)) appState.tasks.push(t); });
       plannerGenerating = false;
 
-      if (currentUser && db) {
-        // Remove old plan/task records in the database as well as local state.
-        for (const oldPlan of oldCoursePlans) {
-          await remove(ref(db, `studyflow/reviewQueue/${oldPlan.id}`));
-          await remove(ref(db, `studyflow/courseApprovedPlans/${course.id}/${oldPlan.id}`));
+      if (db && activeStudentUid !== 'guest') {
+        try {
+          // Remove only this student's previous generated plan/task records.
+          for (const oldPlan of oldCoursePlans) {
+            await remove(ref(db, `studyflow/reviewQueue/${oldPlan.id}`));
+            await remove(ref(db, `studyflow/courseApprovedPlans/${course.id}/${oldPlan.id}`));
+          }
+          for (const oldTask of oldPlanTasks) {
+            await remove(ref(db, `studyflow/users/${activeStudentUid}/tasks/${oldTask.id}`));
+          }
+          await set(ref(db, `studyflow/reviewQueue/${newPlan.id}`), newPlan);
+          await set(ref(db, `studyflow/courseApprovedPlans/${course.id}/${newPlan.id}`), newPlan);
+          for (const task of generated) {
+            await set(ref(db, `studyflow/users/${activeStudentUid}/tasks/${task.id}`), task);
+          }
+          showToast("Your new stable study plan is saved. Previous generated tasks were replaced.", "success");
+        } catch (error) {
+          console.error('Plan save failed:', error);
+          showToast(`Plan created locally, but Firebase rejected saving it: ${error.message || error}. Check reviewQueue/courseApprovedPlans/tasks rules.`, "error");
         }
-        for (const oldTask of oldPlanTasks) {
-          await remove(ref(db, `studyflow/users/${currentUser.uid}/tasks/${oldTask.id}`));
-        }
-        await set(ref(db, `studyflow/reviewQueue/${newPlan.id}`), newPlan);
-        await set(ref(db, `studyflow/courseApprovedPlans/${course.id}/${newPlan.id}`), newPlan);
-        for (const task of generated) await set(ref(db, `studyflow/users/${currentUser.uid}/tasks/${task.id}`), task);
+      } else {
+        showToast("Plan created locally. Sign in to sync it across devices.", "warning");
       }
-
-      showToast("AI plan published automatically. Your tasks are ready in To-Do.", "success");
+      plannerGenerating = false;
       renderCurrentTab();
     };
 
