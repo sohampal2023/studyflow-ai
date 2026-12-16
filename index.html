@@ -1364,12 +1364,33 @@
         renderCurrentTab();
       }));
 
-      // 3. Live Course Approved Plans Listener (Auto-merges into student To-Do!)
-      activeListeners.push(onValue(ref(db, 'studyflow/courseApprovedPlans'), async (snap) => {
-        appState.courseApprovedPlans = snap.exists() ? snap.val() : {};
-        await syncAllApprovedPlansForStudent();
-        renderCurrentTab();
-      }));
+      // 3. Live Course Approved Plans Listener (least-privilege reads)
+      // Admin can read the full collection; students query only their own plans per course.
+      if (isAdmin) {
+        activeListeners.push(onValue(ref(db, 'studyflow/courseApprovedPlans'), (snap) => {
+          appState.courseApprovedPlans = snap.exists() ? snap.val() : {};
+          renderCurrentTab();
+        }, (error) => {
+          console.error('Admin course plans read failed:', error);
+          showToast('Could not load course plans. Check the admin courseApprovedPlans read rule.', 'warning');
+        }));
+      } else {
+        appState.courseApprovedPlans = {};
+        for (const courseId of getEnrolledCourseIds()) {
+          const ownCoursePlansQuery = query(
+            ref(db, `studyflow/courseApprovedPlans/${courseId}`),
+            orderByChild('studentUid'), equalTo(user.uid)
+          );
+          activeListeners.push(onValue(ownCoursePlansQuery, async (snap) => {
+            appState.courseApprovedPlans[courseId] = snap.exists() ? (snap.val() || {}) : {};
+            await syncAllApprovedPlansForStudent();
+            renderCurrentTab();
+          }, (error) => {
+            console.error(`Course plans read failed for ${courseId}:`, error);
+            showToast(`Could not load your plans for course ${courseId}. Check the studentUid query rule.`, 'warning');
+          }));
+        }
+      }
 
       // 4. Live Student Workspace Listener
       activeListeners.push(onValue(ref(db, `studyflow/users/${user.uid}`), async (snap) => {
@@ -2241,7 +2262,7 @@
         openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Undo task completion?</h3><p class="text-sm text-slate-600">This will reset <strong>${escapeHtml(task.title)}</strong> to pending and permanently delete its learning-evidence submissions. Quiz and examination history will be preserved.</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Keep completed</button><button onclick="confirmUndoTask('${taskId}')" class="px-4 py-2 bg-red-600 text-white rounded-xl font-semibold">Reset & delete submissions</button></div></div>`);
         return;
       }
-      openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Confirm task completion</h3><p class="text-sm text-slate-600">Before marking <strong>${escapeHtml(task.title)}</strong> complete, you must submit learning evidence and complete its MCQ check.</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal();renderCurrentTab()" class="px-4 py-2 border rounded-xl">Not now</button><button onclick="closeCustomModal();openSubmissionModal('${taskId}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold">Continue to submission</button></div></div>`);
+      openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Have you completed this study task?</h3><p class="text-sm text-slate-600">Before marking it complete, you must submit learning evidence and complete its MCQ check.</p></div><div class="flex justify-end gap-2"><button onclick="closeCustomModal();renderCurrentTab()" class="px-4 py-2 border rounded-xl">Not now</button><button onclick="closeCustomModal();openSubmissionModal('${taskId}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold">Continue to submission</button></div></div>`);
     };
 
     window.confirmUndoTask = async (taskId) => {
@@ -2319,9 +2340,9 @@
       const task = appState.tasks.find(t => t.id === taskId); if (!task) return;
       openCustomModal(`<div class="space-y-4"><div><h3 class="text-base font-bold text-slate-900">Submit learning evidence</h3><p class="text-xs text-slate-500 mt-1">${task.title} · ${task.customSubjectName || getSubject(task.subjectId)?.name || 'Subject'}</p></div>
         <form onsubmit="saveLearningSubmission(event,'${taskId}')" class="space-y-3 text-xs">
-          <div><label class="block font-semibold mb-1">Upload notes / learning material</label><input id="submission-file" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt,.jpg,.jpeg,.png,.mp4,.webm" class="w-full border border-slate-200 rounded-xl p-2" /><p class="text-[11px] text-slate-400 mt-1">PDF, PPT, document, image or video. This preview stores file details; connect secure cloud storage for actual file uploads.</p></div>
+          <div><label class="block font-semibold mb-1">Upload notes / learning material</label><input id="submission-file" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.jpg,.jpeg,.png" class="w-full border border-slate-200 rounded-xl p-2" /><p class="text-[11px] text-slate-400 mt-1">Accepted: PDF, Word, PowerPoint, or images of handwritten notes. The current app stores file metadata only; actual file storage requires a connected storage service.</p></div>
           <div><label class="block font-semibold mb-1">YouTube video URL (optional)</label><input id="submission-youtube" type="url" placeholder="https://youtube.com/..." class="w-full px-3 py-2 border border-slate-200 rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">Short reflection (optional)</label><textarea id="submission-reflection" rows="2" placeholder="What did you learn?" class="w-full px-3 py-2 border border-slate-200 rounded-xl"></textarea></div>
+          <div><label class="block font-semibold mb-1">Short reflection (optional)</label><textarea id="submission-reflection" rows="2" required placeholder="Briefly describe what you studied and learned." class="w-full px-3 py-2 border border-slate-200 rounded-xl"></textarea></div>
           <div id="submission-duplicate" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800">A submission with the same file details or video link already exists for this topic. You can still submit again if this is a revised version.</div>
           <div class="flex justify-end gap-2"><button type="button" onclick="closeCustomModal()" class="px-4 py-2 border rounded-xl">Cancel</button><button class="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold">Submit & Continue to MCQ</button></div>
         </form></div>`);
@@ -2343,10 +2364,12 @@
     window.saveLearningSubmission = async (e, taskId) => {
       e.preventDefault(); const task = appState.tasks.find(t => t.id === taskId); if (!task) return;
       const file = document.getElementById('submission-file').files[0]; const video = document.getElementById('submission-youtube').value.trim();
-      if (!file && !video) { showToast('Add a file or YouTube URL before submitting.', 'warning'); return; }
+      if (!file && !video) { showToast('Add a PDF, Word, PowerPoint or handwritten-notes image, or a YouTube URL.', 'warning'); return; }
+      const reflection = document.getElementById('submission-reflection').value.trim();
+      if (!reflection) { showToast('Add a short reflection about what you studied.', 'warning'); return; }
       const duplicate = appState.submissions.find(x => x.taskId === taskId && ((file && x.fileName === file.name && x.fileSize === file.size) || (video && x.youtubeUrl === video)));
       if (duplicate && !confirm('This looks like a previously submitted item. Submit it again as a revision?')) return;
-      const submission = { id: uid(), taskId, courseId: task.courseId, subjectId: task.subjectId, topic: task.title, fileName: file?.name || '', fileSize: file?.size || 0, fileType: file?.type || '', youtubeUrl: video, reflection: document.getElementById('submission-reflection').value.trim(), submittedAt: new Date().toISOString(), status: 'Submitted' };
+      const submission = { id: uid(), taskId, courseId: task.courseId, subjectId: task.subjectId, topic: task.title, fileName: file?.name || '', fileSize: file?.size || 0, fileType: file?.type || '', youtubeUrl: video, reflection, submittedAt: new Date().toISOString(), status: 'Submitted' };
       appState.submissions.unshift(submission); if (currentUser && db) await set(ref(db, `studyflow/users/${currentUser.uid}/submissions/${submission.id}`), submission);
       closeCustomModal(); startTopicQuiz(task, submission);
     };
@@ -2375,7 +2398,7 @@
       let index = 0, answers = [], started = Date.now(), questionTimer = null, tabViolation = false;
       const renderQ = () => { const q = qs[index]; if(questionTimer) clearInterval(questionTimer); openCustomModal(`<div class="space-y-4"><div class="flex justify-between text-xs"><strong>CBT · ${escapeHtml(task.title)}</strong><span>Question ${index+1}/${qs.length} · <b id="cbt-time-left">${Number(q.timeSeconds)||60}s</b></span></div><div class="h-1.5 bg-slate-100 rounded-full"><div class="h-1.5 bg-blue-600 rounded-full" style="width:${(index+1)/qs.length*100}%"></div></div><p class="text-sm font-semibold">${escapeHtml(q.question)}</p><div class="space-y-2">${q.options.map((o,i)=>`<label class="flex gap-2 p-3 border rounded-xl cursor-pointer"><input type="radio" name="cbt-answer" value="${i}" ${answers[index]===i?'checked':''}/> ${String.fromCharCode(65+i)}. ${escapeHtml(o)}</label>`).join('')}</div><div class="flex justify-between"><span class="text-[11px] text-slate-400">No tab switching during this attempt</span><button onclick="submitCBTAnswer(${index},'${task.id}','${submission.id}')" class="px-4 py-2 bg-blue-600 text-white rounded-xl">${index===qs.length-1?'Finish test':'Next question'}</button></div></div>`); window.__cbt={qs,index,answers,taskId:task.id,submissionId:submission.id,started}; let remaining=Number(q.timeSeconds)||60; questionTimer=setInterval(()=>{remaining--;const el=document.getElementById('cbt-time-left');if(el)el.textContent=remaining+'s';if(remaining<=0){clearInterval(questionTimer);if(!answers[index] && answers[index]!==0) answers[index]=-1; if(index<qs.length-1){index++;renderQ();}else finishCBT();}},1000); };
       window.submitCBTAnswer = (idx) => { const selected=document.querySelector('input[name="cbt-answer"]:checked'); if(!selected){showToast('Select an answer to continue.','warning');return;} answers[idx]=Number(selected.value); if(idx<qs.length-1){index++;renderQ();}else window.finishCBT(); };
-      window.finishCBT = () => { if(questionTimer)clearInterval(questionTimer); if(window.__cbtCleanup)window.__cbtCleanup(); const state=window.__cbt; const correct=state.qs.reduce((n,q,i)=>n+(state.answers[i]===Number(q.correctAnswer)),0); const pct=Math.round(correct/state.qs.length*100); const t=appState.tasks.find(x=>x.id===state.taskId); t.completed=pct>=70&&!tabViolation; t.completedAt=t.completed?TODAY:null; t.completionStatus=pct>=70&&!tabViolation?'Passed': 'Partial Done'; t.quizScore=pct; t.submissionId=state.submissionId; if(tabViolation){t.completionStatus='Partial Done — tab switch detected';} saveTaskItemToRTDB(t); if(t.completed) scheduleAdaptiveFollowups(t); const sub=appState.submissions.find(x=>x.id===state.submissionId); if(sub){sub.score=pct;sub.status=pct>=70&&!tabViolation?'Passed':'Partial Done';} if(currentUser&&db&&sub) set(ref(db,`studyflow/users/${currentUser.uid}/submissions/${sub.id}`),sub); closeCustomModal(); showToast(`CBT score: ${pct}%. ${pct>=70&&!tabViolation?'Topic passed.':'Partial done—added to backlog.'}`,pct>=70&&!tabViolation?'success':'warning'); renderCurrentTab(); };
+      window.finishCBT = async () => { if(questionTimer)clearInterval(questionTimer); if(window.__cbtCleanup)window.__cbtCleanup(); const state=window.__cbt; if(!state) return; const correct=state.qs.reduce((n,q,i)=>n+(state.answers[i]===Number(q.correctAnswer)),0); const pct=Math.round(correct/state.qs.length*100); const t=appState.tasks.find(x=>x.id===state.taskId); if(!t) return; const passed=pct>=70&&!tabViolation; t.completed=passed; t.completedAt=passed?TODAY:null; t.quizScore=pct; t.submissionId=state.submissionId; if(passed){t.completionStatus='Topic completed — Passed';}else{t.completionStatus=tabViolation?'Partially completed — tab switch detected':'Partially completed — added to backlog';t.category='Backlog';t.priority='High';t.scheduledDate=nextStudyDate(TODAY,1);t.deadline=t.scheduledDate;} const sub=appState.submissions.find(x=>x.id===state.submissionId); if(sub){sub.score=pct;sub.status=passed?'Passed':(tabViolation?'Partial — tab switch detected':'Partial — backlog');} try { await saveTaskItemToRTDB(t); if(t.completed) await scheduleAdaptiveFollowups(t); if(currentUser&&db&&sub) await set(ref(db,`studyflow/users/${currentUser.uid}/submissions/${sub.id}`),sub); } catch(err) { console.error('Could not save CBT result:',err); showToast('Your result was calculated, but could not be saved. Check your connection and try again.','error'); } closeCustomModal(); showToast(`CBT score: ${pct}%. ${passed?'Topic completed.':'Partially completed; unfinished work moved to backlog.'}`,passed?'success':'warning'); renderCurrentTab(); };
       const visibilityHandler=()=>{ if(document.hidden && window.__cbt){ window.__cbt.tabSwitches=(window.__cbt.tabSwitches||0)+1; tabViolation=true; showToast('Tab switching detected. This attempt will be recorded as partial done.','warning'); } }; document.addEventListener('visibilitychange',visibilityHandler); window.__cbtCleanup=()=>document.removeEventListener('visibilitychange',visibilityHandler); renderQ();
     };
 
