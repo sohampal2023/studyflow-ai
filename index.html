@@ -4693,9 +4693,14 @@ window.deleteStudentMockTest = async (mockId) => {
         });
         const oldPlanIds = new Set(oldPlans.keys());
         const oldTasks = freshTasks.filter(t =>
-          t.completed !== true && t.planId && oldPlanIds.has(String(t.planId)) &&
-          (!t.studentUid || t.studentUid === uid)
-        );
+  t.completed !== true &&
+  (!t.studentUid || t.studentUid === uid) &&
+  (
+    t.aiGenerated === true ||
+    t.source === 'AI Generated Plan' ||
+    (t.planId && oldPlanIds.has(String(t.planId)))
+  )
+);
 
         // Build a deterministic multi-course plan and linked To-Do tasks.
         const blocks = generateDeterministicSchedule(enrolledCourses, horizon, dailyHours, freshTasks, toArray(mockTestsSnap.val()).filter(m => enrolledIds.includes(String(m.courseId))));
