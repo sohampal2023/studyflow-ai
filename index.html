@@ -2837,7 +2837,7 @@ window.toggleTaskComplete = async (taskId) => {
   closeCustomModal();
   startTopicQuiz(task, submission);
 };
-    async function startTopicQuiz(task, submission) {
+   async function startTopicQuiz(task, submission) {
   const qs = toArray(appState.questionBank).filter(q =>
     q.courseId === task.courseId &&
     q.subjectId === task.subjectId &&
@@ -2847,27 +2847,44 @@ window.toggleTaskComplete = async (taskId) => {
     )
   );
 
+  // If no CBT questions are submitted for this topic/subject, mark it as done directly
   if (!qs.length) {
-    task.completed = false;
-    task.completedAt = null;
-    task.completionStatus = 'Awaiting CBT — No questions for this topic';
+    task.completed = true;
+    task.completedAt = TODAY;
+    task.completionStatus = 'Completed (No CBT Available)';
     task.submissionId = submission.id;
+
+    // Update matching syllabus topic progress
+    const courseObj = appState.courses.find(c => c.id === task.courseId);
+    const subObj = toArray(courseObj?.subjects).find(s => s.id === task.subjectId);
+    const topicObj = toArray(subObj?.topics).find(tp =>
+      (task.topicId && tp.id === task.topicId) ||
+      String(tp.name || '').trim().toLowerCase() === String(task.title || '').trim().toLowerCase()
+    );
+    if (topicObj && !topicObj.completed) {
+      topicObj.completed = true;
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/topicProgress/${task.courseId}/${task.subjectId}/${topicObj.id || topicObj.name}`), {
+          completed: true,
+          score: null,
+          completedAt: TODAY
+        });
+      }
+    }
+
+    // Update submission status
+    const sub = appState.submissions.find(x => x.id === submission.id);
+    if (sub) {
+      sub.status = 'Completed (No CBT Available)';
+      if (currentUser && db) {
+        await set(ref(db, `studyflow/users/${currentUser.uid}/submissions/${sub.id}`), sub);
+      }
+    }
+
     await saveTaskItemToRTDB(task);
-    openCustomModal(`
-      <div class="space-y-4">
-        <div class="flex items-center gap-2 text-amber-700">
-          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-          <h3 class="text-base font-bold text-slate-900">No Topic CBT Questions Available</h3>
-        </div>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          Your study evidence for <strong>${escapeHtml(task.title)}</strong> has been verified and saved, but the Administrator has not added CBT questions for this exact topic yet.
-          Unrelated topic questions will never be mixed into your assessment.
-        </p>
-        <div class="flex justify-end">
-          <button onclick="closeCustomModal(); renderCurrentTab();" class="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-semibold">Back to To-Do List</button>
-        </div>
-      </div>
-    `);
+    await recalculateFutureTasksAfterCBT(task, true, 100);
+    showToast(`Evidence verified! No CBT was set for "${task.title}", so it is marked as Done.`, 'success');
+    renderCurrentTab();
     return;
   }
 
@@ -2949,16 +2966,8 @@ window.toggleTaskComplete = async (taskId) => {
       window.finishCBT();
     }
   };
-    window.deleteTask = async (taskId) => {
-      if (!requireAdmin("delete tasks from the database")) return;
-      appState.tasks = appState.tasks.filter(t => t.id !== taskId);
-      if (currentUser && db) {
-        await remove(ref(db, `studyflow/users/${currentUser.uid}/tasks/${taskId}`));
-      }
-      showToast("Task permanently deleted from RTDB by Admin.", "info");
-      renderCurrentTab();
-    };
-      window.finishCBT = async () => {
+
+  window.finishCBT = async () => {
     if (questionTimer) clearInterval(questionTimer);
     if (window.__cbtCleanup) window.__cbtCleanup();
 
