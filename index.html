@@ -830,10 +830,16 @@ async function startRealtimeSync(user) {
     renderCurrentTab();
   }));
 
+  // Holiday data is optional for loading the student dashboard. A missing RTDB
+  // read rule must not crash the entire planner; admin writes still require rules.
   activeListeners.push(onValue(ref(db, 'studyflow/holidays'), (snap) => {
     appState.holidays = snap.exists() ? (snap.val() || {}) : {};
     if (isAdmin && currentTab === 'admin-monitor') renderCurrentTab();
-  }, (error) => console.warn('Holiday calendar read failed:', error)));
+  }, (error) => {
+    appState.holidays = appState.holidays || {};
+    console.warn('Holiday calendar unavailable. Check RTDB rules for /studyflow/holidays:', error?.message || error);
+    if (isAdmin && currentTab === 'admin-monitor') renderCurrentTab();
+  }));
 
   if (isAdmin) {
     activeListeners.push(onValue(ref(db, 'studyflow/courseApprovedPlans'), (snap) => {
@@ -4817,13 +4823,22 @@ window.deleteStudentMockTest = async (mockId) => {
       try {
         const uid = user.uid;
         // Read authoritative data directly from RTDB; do not use the active course filter or stale local state.
-        const [userSnap, coursesSnap, queueSnap, mockTestsSnap, holidaySnap] = await Promise.all([
+        const [userSnap, coursesSnap, queueSnap, mockTestsSnap] = await Promise.all([
           get(ref(db, `studyflow/users/${uid}`)),
           get(ref(db, 'studyflow/courses')),
           get(query(ref(db, 'studyflow/reviewQueue'), orderByChild('studentUid'), equalTo(uid))),
-          get(ref(db, 'studyflow/mockTests')),
-          get(ref(db, 'studyflow/holidays'))
+          get(ref(db, 'studyflow/mockTests'))
         ]);
+        // Holiday read is isolated: permission denial here must not reject the
+        // other four required reads or stop full-syllabus plan generation.
+        let holidayMap = appState.holidays || {};
+        try {
+          const holidaySnap = await get(ref(db, 'studyflow/holidays'));
+          holidayMap = holidaySnap.exists() ? (holidaySnap.val() || {}) : {};
+          appState.holidays = holidayMap;
+        } catch (holidayError) {
+          console.warn('Holiday read skipped during plan generation; check /studyflow/holidays rules:', holidayError?.message || holidayError);
+        }
         if (!userSnap.exists()) throw new Error('Your Firebase student profile could not be loaded.');
         if (!coursesSnap.exists()) throw new Error('Course records could not be loaded from Firebase.');
         const userData = userSnap.val() || {};
@@ -4855,7 +4870,6 @@ window.deleteStudentMockTest = async (mockId) => {
           userData.progressLedger = {};
           showToast('Previous progress cleared once. From now on, new progress history will be preserved.', 'info');
         }
-        const holidayMap = holidaySnap.exists() ? (holidaySnap.val() || {}) : {};
         appState.holidays = holidayMap;
         const enrolledIds = normalizeEnrolledCourseIds(freshProfile.enrolledCourses);
         if (!enrolledIds.length) throw new Error('No saved course enrolments were found. Enrol in at least one course and try again.');
