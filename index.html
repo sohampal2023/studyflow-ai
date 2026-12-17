@@ -874,6 +874,7 @@ async function startRealtimeSync(user) {
         appState.profile = { ...appState.profile, ...data.profile };
       }
       appState.tasks = toArray(data.tasks);
+      appState.topicProgress = data.topicProgress || {};
 await autoTransferSkippedToNearestSunday();
       appState.submissions = toArray(data.submissions);
       appState.sessions = toArray(data.sessions);
@@ -1380,6 +1381,7 @@ window.exportAllQuestionsCSV = () => {
         courseApprovedPlans: {},
         reviewQueue: [],
         holidays: {},
+        topicProgress: {},
         allStudentsMap: {},
         settings: {
           distractingSites: ["youtube.com", "facebook.com", "instagram.com", "reddit.com"],
@@ -4602,7 +4604,7 @@ window.deleteStudentMockTest = async (mockId) => {
         const topicId = typeof rawTopic === 'object' ? (rawTopic.id || rawTopic.topicId || topicName) : topicName;
         const progressKey = String(topicId);
         const progressRecord = studentTopicProgress?.[String(course.id)]?.[String(subject.id)]?.[progressKey] || studentTopicProgress?.[String(course.id)]?.[String(subject.id)]?.[topicName] || null;
-        const completed = progressRecord?.completed === true;
+        const completed = progressRecord?.completed === true || (typeof rawTopic === 'object' && rawTopic.completed === true);
         topicArray.push({
           courseId: course.id,
           courseName: course.name,
@@ -4709,9 +4711,11 @@ window.deleteStudentMockTest = async (mockId) => {
   };
 
   for (let d = 1; d <= numDays; d++) {
-    if (horizon === 'Full Syllabus' && subjectQueues.every(q => q.cursor >= q.topics.length)) break;
+    // Continue through the generated calendar so Saturday revision blocks are retained even after new topics finish.
     const date = addDays(TODAY, d - 1);
-    const isSunday = new Date(`${date}T12:00:00`).getDay() === 0;
+    const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
+    const isSaturday = dayOfWeek === 6;
+    const isSunday = dayOfWeek === 0;
     const isAdminHoliday = Boolean(holidayMap && holidayMap[date] && holidayMap[date].active !== false);
     let remaining = totalStudyMinutes;
     let clock = startAt;
@@ -4720,7 +4724,21 @@ window.deleteStudentMockTest = async (mockId) => {
     // Admin holidays are allocation-free. Students may still clear backlog manually.
     if (isAdminHoliday) continue;
 
-    // Sunday: backlog first, then revision of genuinely completed syllabus topics.
+    // Saturday is reserved exclusively for revision of topics the student has marked completed.
+    if (isSaturday) {
+      while (remaining >= 25) {
+        const item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key)) || null;
+        if (!item) break;
+        usedRevisionKeys.add(item.key);
+        const duration = Math.min(60, remaining, Math.max(25, Number(item.studyMinutes || 45)));
+        addBlock(date, d, item, 'Revision', duration, clock);
+        remaining -= duration;
+        clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
+      }
+      continue;
+    }
+
+    // Sunday remains reserved for backlog only, never new syllabus learning.
     if (isSunday) {
       while (remaining >= 25) {
         let item = null;
@@ -4779,17 +4797,7 @@ window.deleteStudentMockTest = async (mockId) => {
       clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
     }
 
-    // When all new topics are exhausted, schedule revision only from completed topics.
-    while (remaining >= 25) {
-      const item = completedRevisionPool.find(t => !usedRevisionKeys.has(t.key));
-      if (!item) break;
-      usedRevisionKeys.add(item.key);
-      const duration = Math.min(45, remaining);
-      addBlock(date, d, item, 'Revision', duration, clock);
-      remaining -= duration;
-      clock += duration + (remaining >= 25 ? BREAK_MINUTES : 0);
-      revisionCursor++;
-    }
+    // No weekday revision allocation: completed topics are reserved for Saturdays.
   }
   return blocks;
 }
@@ -6558,6 +6566,29 @@ window.deleteStudentMockTest = async (mockId) => {
     // =========================================================================
     // 14. MODULE 7: AUTOMATIC SYLLABUS PROGRESS, NOTES & SETTINGS
     // =========================================================================
+    window.toggleSyllabusTopic = async (courseId, subjectId, topicId, topicName, checked) => {
+      if (!currentUser || !db) return showToast('Please sign in to update topic progress.', 'warning');
+      const record = { completed: Boolean(checked), completedAt: checked ? TODAY : null, source: 'Student Syllabus Tracker' };
+      const path = `studyflow/users/${currentUser.uid}/topicProgress/${courseId}/${subjectId}/${topicId}`;
+      try {
+        await set(ref(db, path), record);
+        appState.topicProgress = appState.topicProgress || {};
+        appState.topicProgress[courseId] = appState.topicProgress[courseId] || {};
+        appState.topicProgress[courseId][subjectId] = appState.topicProgress[courseId][subjectId] || {};
+        appState.topicProgress[courseId][subjectId][topicId] = record;
+        const course = appState.courses.find(c => String(c.id) === String(courseId));
+        const subject = toArray(course?.subjects).find(x => String(x.id) === String(subjectId));
+        const topic = toArray(subject?.topics).find(x => String(x.id || x.name) === String(topicId) || String(x.name || x) === String(topicName));
+        if (topic && typeof topic === 'object') topic.completed = Boolean(checked);
+        renderSubjects();
+        showToast(checked ? `“${topicName}” marked completed. It will be included in Saturday revision.` : `“${topicName}” unmarked.`, 'success');
+      } catch (error) {
+        console.error('Topic progress update failed:', error);
+        showToast('Could not save topic progress. Check Firebase users write permission.', 'error');
+        renderSubjects();
+      }
+    };
+
     function renderSubjects() {
       const courseSubjects = getScopedSubjects();
       const main = document.getElementById('main-view');
@@ -6602,12 +6633,18 @@ window.deleteStudentMockTest = async (mockId) => {
                 <div>
                   <p class="text-xs font-semibold text-slate-700 mb-1.5">Syllabus Topics</p>
                   <div class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
-                    ${toArray(sub.topics).length ? toArray(sub.topics).map(tp => `
-                      <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 text-xs">
-                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-                        <span class="text-slate-700 font-medium">${tp.name}</span>
-                      </div>
-                    `).join('') : '<p class="text-[11px] text-slate-400">No topics listed yet. Progress tracks automatically from tasks & study hours.</p>'}
+                    ${toArray(sub.topics).length ? toArray(sub.topics).map(tp => {
+                      const topicName = String(typeof tp === 'string' ? tp : (tp.name || tp.title || ''));
+                      const topicId = String(typeof tp === 'object' ? (tp.id || tp.topicId || topicName) : topicName);
+                      const saved = appState.topicProgress?.[sub.courseId || sub.courseIdRef || '']?.[sub.id]?.[topicId] || appState.topicProgress?.[sub.courseId]?.[sub.id]?.[topicName] || null;
+                      const isDone = saved?.completed === true || (typeof tp === 'object' && tp.completed === true);
+                      return `
+                      <label class="flex items-center gap-2 p-2 rounded-lg ${isDone ? 'bg-emerald-50' : 'bg-slate-50'} text-xs cursor-pointer">
+                        <input type="checkbox" class="w-4 h-4 accent-emerald-600" ${isDone ? 'checked' : ''} onchange="toggleSyllabusTopic('${sub.courseId || ''}','${sub.id}','${topicId.replace(/'/g, '&#39;')}','${topicName.replace(/'/g, '&#39;')}',this.checked)" />
+                        <span class="${isDone ? 'text-emerald-700 line-through' : 'text-slate-700'} font-medium">${topicName}</span>
+                        ${isDone ? '<span class="ml-auto text-[10px] font-bold text-emerald-700">COMPLETED</span>' : ''}
+                      </label>`;
+                    }).join('') : '<p class="text-[11px] text-slate-400">No topics listed yet. Progress tracks automatically from tasks & study hours.</p>'}
                   </div>
                 </div>
               </div>
