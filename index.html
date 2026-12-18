@@ -4230,12 +4230,31 @@ window.importQuestionCSV = async () => {
           </div>
         </div>
 
-        ${completedMocks.length ? `
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <h2 class="text-sm font-bold text-slate-900 mb-3">Mock Test Score % vs Accuracy % Trend</h2>
-            <div class="h-56"><canvas id="chart-mock-trend"></canvas></div>
-          </div>
-        ` : ''}
+        ${completedMocks.length ? (() => {
+          const subjectGroups = new Map();
+          completedMocks.forEach(m => {
+            const key = `${m.courseId || ''}__${m.subjectId || 'unassigned'}`;
+            if (!subjectGroups.has(key)) subjectGroups.set(key, []);
+            subjectGroups.get(key).push(m);
+          });
+          return [...subjectGroups.entries()].map(([key, tests]) => {
+            const subject = getSubject(tests[0].subjectId);
+            const course = getCourseById(tests[0].courseId);
+            const chartId = `chart-mock-accuracy-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+            return `
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900">${subject?.name || 'Unassigned Subject'} · Accuracy Trend</h2>
+                    <p class="text-[11px] text-slate-500">${course?.code || ''} · ${tests.length} completed test(s)</p>
+                  </div>
+                  <span class="text-xs font-bold text-emerald-700">Accuracy only</span>
+                </div>
+                <div class="h-56"><canvas id="${chartId}"></canvas></div>
+              </div>
+            `;
+          }).join('');
+        })() : ''}
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
@@ -4317,21 +4336,64 @@ window.importQuestionCSV = async () => {
         </div>
       `;
 
-      if (completedMocks.length && document.getElementById('chart-mock-trend')) {
-        charts.mockTrend = new Chart(document.getElementById('chart-mock-trend'), {
-          type: 'line',
-          data: {
-            labels: completedMocks.map(m => m.name.slice(0, 18)),
-            datasets: [
-              { label: 'Score %', data: completedMocks.map(m => appState.mockMarks[m.id].scorePct), borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3 },
-              { label: 'Accuracy %', data: completedMocks.map(m => appState.mockMarks[m.id].accuracyPct), borderColor: '#10B981', backgroundColor: 'transparent', borderDash: [5, 5], tension: 0.3 }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: { y: { min: 0, max: 100 } }
-          }
+      if (completedMocks.length) {
+        const subjectGroups = new Map();
+        completedMocks.forEach(m => {
+          const key = `${m.courseId || ''}__${m.subjectId || 'unassigned'}`;
+          if (!subjectGroups.has(key)) subjectGroups.set(key, []);
+          subjectGroups.get(key).push(m);
+        });
+
+        subjectGroups.forEach((tests, key) => {
+          const chartId = `chart-mock-accuracy-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+          const canvas = document.getElementById(chartId);
+          if (!canvas) return;
+
+          const chartKey = `mockAccuracy_${String(key).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+          if (charts[chartKey]) charts[chartKey].destroy();
+
+          const orderedTests = [...tests].sort((a, b) =>
+            String(a.scheduledDate || '').localeCompare(String(b.scheduledDate || ''))
+          );
+
+          charts[chartKey] = new Chart(canvas, {
+            type: 'line',
+            data: {
+              labels: orderedTests.map(m => `${m.scheduledDate || ''} · ${m.name}`),
+              datasets: [{
+                label: 'Accuracy %',
+                data: orderedTests.map(m => Number(appState.mockMarks?.[m.id]?.accuracyPct || 0)),
+                borderColor: '#10B981',
+                backgroundColor: 'rgba(16,185,129,0.12)',
+                pointBackgroundColor: '#059669',
+                pointRadius: 4,
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.3
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: context => `Accuracy: ${context.parsed.y}%`
+                  }
+                }
+              },
+              scales: {
+                y: {
+                  min: 0,
+                  max: 100,
+                  title: { display: true, text: 'Accuracy %' },
+                  ticks: { callback: value => `${value}%` }
+                },
+                x: { ticks: { maxRotation: 35, minRotation: 0 } }
+              }
+            }
+          });
         });
       }
     }
