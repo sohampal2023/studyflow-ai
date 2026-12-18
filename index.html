@@ -2006,6 +2006,7 @@ function getCourseMockTests() {
     // To-Do, Focus & Planner State
     let todoFilter = 'Today';
     let todoStatusFilter = 'All';
+    let todoSortOrder = 'subject-asc';
     let todoSelectedDate = TODAY;
     let calendarMonth = new Date().getMonth();
     let calendarYear = new Date().getFullYear();
@@ -2380,7 +2381,17 @@ function getCourseMockTests() {
       else if (todoStatusFilter === 'Pending') list = list.filter(t => !t.completed && t.scheduledDate >= TODAY);
       else if (todoStatusFilter === 'Missed') list = list.filter(t => !t.completed && t.scheduledDate < TODAY);
 
-      return list.sort((a, b) => a.completed - b.completed || b.scheduledDate.localeCompare(a.scheduledDate));
+      const subjectCode = task => String(getSubject(task.subjectId)?.code || 'GEN').trim().toUpperCase();
+      const courseCode = task => String(getCourseById(task.courseId)?.code || 'GEN').trim().toUpperCase();
+      return list.sort((a, b) => {
+        const statusOrder = Number(Boolean(a.completed)) - Number(Boolean(b.completed));
+        if (statusOrder) return statusOrder;
+        if (todoSortOrder === 'subject-asc') return subjectCode(a).localeCompare(subjectCode(b), undefined, { numeric: true }) || a.scheduledDate.localeCompare(b.scheduledDate);
+        if (todoSortOrder === 'subject-desc') return subjectCode(b).localeCompare(subjectCode(a), undefined, { numeric: true }) || a.scheduledDate.localeCompare(b.scheduledDate);
+        if (todoSortOrder === 'course-asc') return courseCode(a).localeCompare(courseCode(b), undefined, { numeric: true }) || subjectCode(a).localeCompare(subjectCode(b), undefined, { numeric: true });
+        if (todoSortOrder === 'date-oldest') return a.scheduledDate.localeCompare(b.scheduledDate) || subjectCode(a).localeCompare(subjectCode(b), undefined, { numeric: true });
+        return b.scheduledDate.localeCompare(a.scheduledDate) || subjectCode(a).localeCompare(subjectCode(b), undefined, { numeric: true });
+      });
     }
 
     function renderTodo() {
@@ -2479,6 +2490,13 @@ function getCourseMockTests() {
                 </div>
                 <select onchange="setTodoStatusFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700">
                   ${['All', 'Completed', 'Pending', 'Missed'].map(s => `<option value="${s}" ${todoStatusFilter === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
+                </select>
+                <select onchange="setTodoSortOrder(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700" aria-label="Sort To-Do tasks">
+                  <option value="subject-asc" ${todoSortOrder === 'subject-asc' ? 'selected' : ''}>Sort: Subject Code A–Z</option>
+                  <option value="subject-desc" ${todoSortOrder === 'subject-desc' ? 'selected' : ''}>Sort: Subject Code Z–A</option>
+                  <option value="course-asc" ${todoSortOrder === 'course-asc' ? 'selected' : ''}>Sort: Course Code A–Z</option>
+                  <option value="date-oldest" ${todoSortOrder === 'date-oldest' ? 'selected' : ''}>Sort: Date Oldest</option>
+                  <option value="date-newest" ${todoSortOrder === 'date-newest' ? 'selected' : ''}>Sort: Date Newest</option>
                 </select>
               </div>
 
@@ -2585,6 +2603,7 @@ function getCourseMockTests() {
     };
     window.setTodoFilter = (f) => { todoFilter = f; renderTodo(); lucide.createIcons(); };
     window.setTodoStatusFilter = (s) => { todoStatusFilter = s; renderTodo(); lucide.createIcons(); };
+    window.setTodoSortOrder = (value) => { todoSortOrder = value; renderTodo(); lucide.createIcons(); };
     window.setCustomRange = (start, end) => {
       if (start) customRangeStart = start;
       if (end) customRangeEnd = end;
