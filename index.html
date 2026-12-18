@@ -2007,6 +2007,7 @@ function getCourseMockTests() {
     let todoFilter = 'Today';
     let todoStatusFilter = 'All';
     let todoSortOrder = 'subject-asc';
+    let todoSubjectFilter = 'ALL';
     let todoSelectedDate = TODAY;
     let calendarMonth = new Date().getMonth();
     let calendarYear = new Date().getFullYear();
@@ -2382,6 +2383,9 @@ function getCourseMockTests() {
       else if (todoStatusFilter === 'Missed') list = list.filter(t => !t.completed && t.scheduledDate < TODAY);
 
       const subjectCode = task => String(getSubject(task.subjectId)?.code || 'GEN').trim().toUpperCase();
+      if (todoSubjectFilter !== 'ALL') {
+        list = list.filter(t => subjectCode(t) === todoSubjectFilter);
+      }
       const courseCode = task => String(getCourseById(task.courseId)?.code || 'GEN').trim().toUpperCase();
       return list.sort((a, b) => {
         const statusOrder = Number(Boolean(a.completed)) - Number(Boolean(b.completed));
@@ -2490,6 +2494,15 @@ function getCourseMockTests() {
                 </div>
                 <select onchange="setTodoStatusFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700">
                   ${['All', 'Completed', 'Pending', 'Missed'].map(s => `<option value="${s}" ${todoStatusFilter === s ? 'selected' : ''}>Status: ${s}</option>`).join('')}
+                </select>
+                <select onchange="setTodoSubjectFilter(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700" aria-label="Filter by registered subject code">
+                  <option value="ALL" ${todoSubjectFilter === 'ALL' ? 'selected' : ''}>Subject: All Codes</option>
+                  ${[...new Map(getEnrolledCourses().flatMap(c => toArray(c.subjects).map(sub => {
+                    const code = String(sub.code || 'GEN').trim().toUpperCase();
+                    return [code, { code, name: sub.name || 'Unnamed Subject' }];
+                  })).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))).values()].map(sub => `
+                    <option value="${sub.code.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${todoSubjectFilter === sub.code ? 'selected' : ''}>${sub.code} · ${sub.name}</option>
+                  `).join('')}
                 </select>
                 <select onchange="setTodoSortOrder(this.value)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700" aria-label="Sort To-Do tasks">
                   <option value="subject-asc" ${todoSortOrder === 'subject-asc' ? 'selected' : ''}>Sort: Subject Code A–Z</option>
@@ -2603,6 +2616,7 @@ function getCourseMockTests() {
     };
     window.setTodoFilter = (f) => { todoFilter = f; renderTodo(); lucide.createIcons(); };
     window.setTodoStatusFilter = (s) => { todoStatusFilter = s; renderTodo(); lucide.createIcons(); };
+    window.setTodoSubjectFilter = (value) => { todoSubjectFilter = value || 'ALL'; renderTodo(); lucide.createIcons(); };
     window.setTodoSortOrder = (value) => { todoSortOrder = value; renderTodo(); lucide.createIcons(); };
     window.setCustomRange = (start, end) => {
       if (start) customRangeStart = start;
