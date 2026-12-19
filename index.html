@@ -2014,6 +2014,8 @@ function getCourseMockTests() {
     let customRangeStart = addDays(TODAY, -7);
     let customRangeEnd = TODAY;
 
+    let mockGraphSelectedSubjectKey = 'ALL';
+
     let timerState = {
       active: false,
       paused: false,
@@ -2028,6 +2030,8 @@ function getCourseMockTests() {
       notes: '',
       totalSeconds: 0,
       pausedSeconds: 0,
+      startedAtMs: null,
+      endedAtMs: null,
       distractionSeconds: 0,
       distractions: [],
       intervalId: null,
@@ -3885,6 +3889,8 @@ window.importQuestionCSV = async () => {
       timerState.notes = document.getElementById('focus-notes')?.value || '';
       timerState.active = true;
       timerState.paused = false;
+      timerState.startedAtMs = Date.now();
+      timerState.endedAtMs = null;
       timerState.totalSeconds = 0;
       timerState.pausedSeconds = 0;
       timerState.distractionSeconds = 0;
@@ -3935,6 +3941,10 @@ window.importQuestionCSV = async () => {
 
     window.endFocusSession = async () => {
       if (!timerState.active) return;
+      timerState.endedAtMs = Date.now();
+      const wallElapsedSeconds = Math.max(0, Math.floor((timerState.endedAtMs - (timerState.startedAtMs || timerState.endedAtMs)) / 1000));
+      const calculatedStudySeconds = Math.max(0, wallElapsedSeconds - Number(timerState.pausedSeconds || 0));
+      timerState.totalSeconds = calculatedStudySeconds;
       clearInterval(timerState.intervalId);
       timerState.active = false;
       timerState.paused = false;
@@ -3955,6 +3965,11 @@ window.importQuestionCSV = async () => {
         topic: timerState.topic,
         studyMethod: timerState.studyMethod,
         date: TODAY,
+        startedAtMs: timerState.startedAtMs,
+        endedAtMs: timerState.endedAtMs,
+        startedAt: timerState.startedAtMs ? new Date(timerState.startedAtMs).toISOString() : null,
+        endedAt: timerState.endedAtMs ? new Date(timerState.endedAtMs).toISOString() : null,
+        elapsedSeconds: wallElapsedSeconds,
         plannedMinutes: timerState.plannedMinutes,
         totalSeconds: Math.max(1, timerState.totalSeconds),
         pausedSeconds: timerState.pausedSeconds,
@@ -3976,6 +3991,18 @@ window.importQuestionCSV = async () => {
           <p class="text-xs text-slate-500">${getCourseById(sessionRecord.courseId).code} · ${getSubject(sessionRecord.subjectId).name} — ${sessionRecord.topic}</p>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-4 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Started At</p>
+            <p class="text-base font-bold text-slate-800">${sessionRecord.startedAtMs ? new Date(sessionRecord.startedAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Ended At</p>
+            <p class="text-base font-bold text-slate-800">${sessionRecord.endedAtMs ? new Date(sessionRecord.endedAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-[11px] text-slate-500">Elapsed Time</p>
+            <p class="text-base font-bold text-indigo-600">${formatDuration(sessionRecord.elapsedSeconds)}</p>
+          </div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <p class="text-[11px] text-slate-500">Focus Percentage</p>
             <p class="text-xl font-bold text-blue-600">${focusPct}%</p>
@@ -4230,31 +4257,30 @@ window.importQuestionCSV = async () => {
           </div>
         </div>
 
-        ${completedMocks.length ? (() => {
-          const subjectGroups = new Map();
-          completedMocks.forEach(m => {
-            const key = `${m.courseId || ''}__${m.subjectId || 'unassigned'}`;
-            if (!subjectGroups.has(key)) subjectGroups.set(key, []);
-            subjectGroups.get(key).push(m);
-          });
-          return [...subjectGroups.entries()].map(([key, tests]) => {
-            const subject = getSubject(tests[0].subjectId);
-            const course = getCourseById(tests[0].courseId);
-            const chartId = `chart-mock-accuracy-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-            return `
-              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
-                    <h2 class="text-sm font-bold text-slate-900">${subject?.name || 'Unassigned Subject'} · Accuracy Trend</h2>
-                    <p class="text-[11px] text-slate-500">${course?.code || ''} · ${tests.length} completed test(s)</p>
-                  </div>
-                  <span class="text-xs font-bold text-emerald-700">Accuracy only</span>
-                </div>
-                <div class="h-56"><canvas id="${chartId}"></canvas></div>
-              </div>
-            `;
-          }).join('');
-        })() : ''}
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Subject-wise Mock Performance</h2>
+              <p class="text-[11px] text-slate-500">Select one subject to view only its score and accuracy trends.</p>
+            </div>
+            <select id="mock-subject-trend-select" onchange="setMockTrendSubject(this.value)" class="min-w-56 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">
+              ${(() => {
+                const groups = new Map();
+                completedMocks.forEach(m => {
+                  const key = `${m.courseId || ''}__${m.subjectId || 'unassigned'}`;
+                  if (!groups.has(key)) groups.set(key, { key, subject: getSubject(m.subjectId)?.name || 'Unassigned Subject', course: getCourseById(m.courseId)?.code || '' });
+                });
+                const options = [...groups.values()].sort((a, b) => `${a.course} ${a.subject}`.localeCompare(`${b.course} ${b.subject}`));
+                if (!options.length) return '<option value="ALL">No marks recorded yet</option>';
+                if (!options.some(o => o.key === mockGraphSelectedSubjectKey)) mockGraphSelectedSubjectKey = options[0].key;
+                return options.map(o => `<option value="${o.key.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${mockGraphSelectedSubjectKey === o.key ? 'selected' : ''}>${o.course ? `${o.course} · ` : ''}${o.subject}</option>`).join('');
+              })()}
+            </select>
+          </div>
+          <div id="mock-subject-trend-summary" class="grid grid-cols-2 gap-3 mb-4"></div>
+          <div class="h-64"><canvas id="chart-mock-subject-combined"></canvas></div>
+          <p class="text-[10px] text-slate-400 mt-2">Score % and Accuracy % are shown together for the selected subject only.</p>
+        </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
@@ -4284,7 +4310,7 @@ window.importQuestionCSV = async () => {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${courseMocks.length ? courseMocks.map(m => {
+                ${(mockGraphSelectedSubjectKey === 'ALL' ? courseMocks : courseMocks.filter(m => `${m.courseId || ''}__${m.subjectId || 'unassigned'}` === mockGraphSelectedSubjectKey)).length ? (mockGraphSelectedSubjectKey === 'ALL' ? courseMocks : courseMocks.filter(m => `${m.courseId || ''}__${m.subjectId || 'unassigned'}` === mockGraphSelectedSubjectKey)).map(m => {
                   const r = appState.mockMarks?.[m.id];
                   const crs = getCourseById(m.courseId);
                   return `
@@ -4336,67 +4362,84 @@ window.importQuestionCSV = async () => {
         </div>
       `;
 
-      if (completedMocks.length) {
-        const subjectGroups = new Map();
-        completedMocks.forEach(m => {
-          const key = `${m.courseId || ''}__${m.subjectId || 'unassigned'}`;
-          if (!subjectGroups.has(key)) subjectGroups.set(key, []);
-          subjectGroups.get(key).push(m);
-        });
-
-        subjectGroups.forEach((tests, key) => {
-          const chartId = `chart-mock-accuracy-${String(key).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-          const canvas = document.getElementById(chartId);
-          if (!canvas) return;
-
-          const chartKey = `mockAccuracy_${String(key).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-          if (charts[chartKey]) charts[chartKey].destroy();
-
-          const orderedTests = [...tests].sort((a, b) =>
-            String(a.scheduledDate || '').localeCompare(String(b.scheduledDate || ''))
-          );
-
-          charts[chartKey] = new Chart(canvas, {
+      const selectedSubjectMocks = completedMocks
+        .filter(m => mockGraphSelectedSubjectKey === 'ALL' || `${m.courseId || ''}__${m.subjectId || 'unassigned'}` === mockGraphSelectedSubjectKey)
+        .sort((a, b) => String(a.scheduledDate || '').localeCompare(String(b.scheduledDate || '')));
+      const trendCanvas = document.getElementById('chart-mock-subject-combined');
+      const trendSummary = document.getElementById('mock-subject-trend-summary');
+      if (trendSummary) {
+        const avgSelectedScore = selectedSubjectMocks.length
+          ? (selectedSubjectMocks.reduce((sum, m) => sum + Number(appState.mockMarks?.[m.id]?.scorePct || 0), 0) / selectedSubjectMocks.length).toFixed(1) : '0.0';
+        const avgSelectedAccuracy = selectedSubjectMocks.length
+          ? (selectedSubjectMocks.reduce((sum, m) => sum + Number(appState.mockMarks?.[m.id]?.accuracyPct || 0), 0) / selectedSubjectMocks.length).toFixed(1) : '0.0';
+        trendSummary.innerHTML = `
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100"><p class="text-[10px] text-blue-700">Average Score</p><p class="text-xl font-bold text-blue-700">${avgSelectedScore}%</p></div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100"><p class="text-[10px] text-emerald-700">Average Accuracy</p><p class="text-xl font-bold text-emerald-700">${avgSelectedAccuracy}%</p></div>
+        `;
+      }
+      if (trendCanvas) {
+        if (charts.mockSubjectCombined) charts.mockSubjectCombined.destroy();
+        if (selectedSubjectMocks.length) {
+          charts.mockSubjectCombined = new Chart(trendCanvas, {
             type: 'line',
             data: {
-              labels: orderedTests.map(m => `${m.scheduledDate || ''} · ${m.name}`),
-              datasets: [{
-                label: 'Accuracy %',
-                data: orderedTests.map(m => Number(appState.mockMarks?.[m.id]?.accuracyPct || 0)),
-                borderColor: '#10B981',
-                backgroundColor: 'rgba(16,185,129,0.12)',
-                pointBackgroundColor: '#059669',
-                pointRadius: 4,
-                borderWidth: 2.5,
-                fill: true,
-                tension: 0.3
-              }]
+              labels: selectedSubjectMocks.map(m => `${m.scheduledDate || ''} · ${m.name}`),
+              datasets: [
+                {
+                  label: 'Score %',
+                  data: selectedSubjectMocks.map(m => Number(appState.mockMarks?.[m.id]?.scorePct || 0)),
+                  borderColor: '#2563EB',
+                  backgroundColor: 'rgba(37,99,235,0.08)',
+                  pointBackgroundColor: '#2563EB',
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  tension: 0.3
+                },
+                {
+                  label: 'Accuracy %',
+                  data: selectedSubjectMocks.map(m => Number(appState.mockMarks?.[m.id]?.accuracyPct || 0)),
+                  borderColor: '#10B981',
+                  backgroundColor: 'rgba(16,185,129,0.08)',
+                  pointBackgroundColor: '#10B981',
+                  borderDash: [6, 4],
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  tension: 0.3
+                }
+              ]
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: {
-                legend: { display: false },
-                tooltip: {
-                  callbacks: {
-                    label: context => `Accuracy: ${context.parsed.y}%`
-                  }
-                }
-              },
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { display: true, position: 'top' } },
               scales: {
-                y: {
-                  min: 0,
-                  max: 100,
-                  title: { display: true, text: 'Accuracy %' },
-                  ticks: { callback: value => `${value}%` }
-                },
+                y: { min: 0, max: 100, ticks: { callback: value => `${value}%` }, title: { display: true, text: 'Percentage' } },
                 x: { ticks: { maxRotation: 35, minRotation: 0 } }
               }
             }
           });
-        });
+        } else {
+          const ctx = trendCanvas.getContext('2d');
+          ctx.clearRect(0, 0, trendCanvas.width, trendCanvas.height);
+          const parent = trendCanvas.parentElement;
+          let empty = parent.querySelector('.mock-trend-empty');
+          if (!empty) {
+            empty = document.createElement('div');
+            empty.className = 'mock-trend-empty text-center text-xs text-slate-400 py-20';
+            empty.textContent = 'No marks recorded for this subject yet.';
+            parent.appendChild(empty);
+          }
+        }
       }
+
     }
+window.setMockTrendSubject = (subjectKey) => {
+  mockGraphSelectedSubjectKey = subjectKey || 'ALL';
+  renderMockTests();
+  lucide.createIcons();
+};
+
 window.openStudentMockTestModal = () => {
   const enrolledCourses = getEnrolledCourses();
   const defaultCourse = getPrimaryActiveCourse() || enrolledCourses[0];
