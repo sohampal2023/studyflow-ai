@@ -1648,32 +1648,57 @@ function getCourseMockTests() {
     function computeSubjectAutoProgress(sub) {
       if (!sub) return { pct: 0, breakdown: "No data" };
       const topics = toArray(sub.topics);
-      const subTasks = toArray(appState.tasks).filter(t => t.subjectId === sub.id);
-      const subSessions = toArray(appState.sessions).filter(s => s.subjectId === sub.id);
+      const courseId = String(sub.courseId || sub.courseIdRef || '');
+      const subjectId = String(sub.id || '');
+      const savedTopicMap = appState.topicProgress?.[courseId]?.[subjectId] || {};
 
-      const completedTopics = topics.filter(tp => tp.completed).length;
+      // Syllabus completion is driven by the actual syllabus topic checklist.
+      // Read both topic ID and topic name keys so older saved records also count.
+      const completedTopics = topics.filter(tp => {
+        const name = String(typeof tp === 'string' ? tp : (tp?.name || tp?.title || tp?.topicName || ''));
+        const id = String(typeof tp === 'object' ? (tp?.id || tp?.topicId || name) : name);
+        const saved = savedTopicMap[id] || savedTopicMap[name];
+        const taskCompleted = toArray(appState.tasks).some(task =>
+          task.completed === true &&
+          String(task.subjectId || '') === subjectId &&
+          (!task.courseId || !courseId || String(task.courseId) === courseId) &&
+          (
+            (task.topicId && String(task.topicId) === id) ||
+            String(task.title || task.topic || '').trim().toLowerCase() === name.trim().toLowerCase()
+          )
+        );
+        return saved?.completed === true || (typeof tp === 'object' && tp?.completed === true) || taskCompleted;
+      }).length;
       const totalTopics = topics.length;
 
-      const completedTasks = subTasks.filter(t => t.completed).length;
+      const subTasks = toArray(appState.tasks).filter(t =>
+        String(t.subjectId || '') === subjectId &&
+        (!t.courseId || !courseId || String(t.courseId) === courseId)
+      );
+      const completedTasks = subTasks.filter(t => t.completed === true).length;
       const totalTasks = subTasks.length;
 
-      const loggedHours = subSessions.reduce((acc, s) => acc + (s.totalSeconds || 0) / 3600, 0);
+      const subSessions = toArray(appState.sessions).filter(s =>
+        String(s.subjectId || '') === subjectId &&
+        (!s.courseId || !courseId || String(s.courseId) === courseId)
+      );
+      const loggedHours = subSessions.reduce((acc, session) =>
+        acc + (Number(session.totalSeconds || 0) / 3600), 0);
       const targetHours = Math.max(1, Number(sub.targetTotalHours || (sub.targetWeeklyHours || 8) * 3));
 
-      const signals = [];
-      if (totalTopics > 0) signals.push(completedTopics / totalTopics);
-      if (totalTasks > 0) signals.push(completedTasks / totalTasks);
-      if (loggedHours > 0 || (totalTopics === 0 && totalTasks === 0)) {
-        signals.push(Math.min(1, loggedHours / targetHours));
-      }
-
-      const rawRatio = signals.length ? (signals.reduce((a, b) => a + b, 0) / signals.length) : 0;
-      const pct = Math.min(100, Math.round(rawRatio * 100));
+      // When a subject has a defined syllabus, its percentage must be the
+      // completed-topic ratio. Tasks and focus hours must not dilute that value.
+      // Example: 1 of 10 topics = 10%; 10 of 10 topics = 100%.
+      const pct = totalTopics > 0
+        ? Math.min(100, Math.round((completedTopics / totalTopics) * 100))
+        : (totalTasks > 0
+            ? Math.min(100, Math.round((completedTasks / totalTasks) * 100))
+            : Math.min(100, Math.round((loggedHours / targetHours) * 100)));
 
       const parts = [];
       if (totalTopics > 0) parts.push(`${completedTopics}/${totalTopics} topics`);
       if (totalTasks > 0) parts.push(`${completedTasks}/${totalTasks} tasks`);
-      parts.push(`${loggedHours.toFixed(1)}/${targetHours}h`);
+      if (totalTopics === 0) parts.push(`${loggedHours.toFixed(1)}/${targetHours}h`);
 
       return {
         pct,
@@ -1683,7 +1708,7 @@ function getCourseMockTests() {
         totalTasks,
         loggedHours: Number(loggedHours.toFixed(1)),
         targetHours,
-        breakdown: parts.join(' · ')
+        breakdown: parts.join(' · ') || 'No syllabus topics'
       };
     }
 
@@ -6719,7 +6744,9 @@ window.deleteStudentMockTest = async (mockId) => {
         const topic = toArray(subject?.topics).find(x => String(x.id || x.name) === String(topicId) || String(x.name || x) === String(topicName));
         if (topic && typeof topic === 'object') topic.completed = Boolean(checked);
         renderSubjects();
-        showToast(checked ? `“${topicName}” marked completed. It will be included in Saturday revision.` : `“${topicName}” unmarked.`, 'success');
+        // Refresh other views that display the automatic syllabus percentage.
+        if (currentTab !== 'subjects') renderCurrentTab();
+        showToast(checked ? `“${topicName}” marked completed. Syllabus progress recalculated.` : `“${topicName}” unmarked.`, 'success');
       } catch (error) {
         console.error('Topic progress update failed:', error);
         showToast('Could not save topic progress. Check Firebase users write permission.', 'error');
